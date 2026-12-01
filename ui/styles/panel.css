@@ -1,0 +1,220 @@
+/* ━━ The project's panel ━━ */
+/* Its sections evenly spaced. */
+.projects-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 16px 24px;
+  container-type: inline-size;
+}
+/* Sections apart by a hairline. */
+.projects-block {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 14px 0 16px;
+}
+.projects-block + .projects-block {
+  border-top: 1px solid var(--matter-border-subtle);
+}
+.projects-block:first-child {
+  padding-top: 0;
+}
+.projects-block > h3,
+.projects-block-head > h3 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--matter-text-faint);
+}
+/* Links in the person's text, in the theme's ink, as a conversation's are. */
+.projects-written a {
+  color: var(--matter-accent);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+.projects-written a:hover {
+  border-bottom-color: var(--matter-accent);
+}
+/* The instructions as the person wrote them: text, not a box. Their first
+   lines, fading where they go on, until the person asks for all of them. */
+.projects-written {
+  max-height: 9lh;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--matter-text);
+  overflow-wrap: anywhere;
+}
+.projects-written[data-long] {
+  mask-image: linear-gradient(to bottom, currentColor 65%, transparent);
+}
+.projects-written[data-open] {
+  max-height: none;
+}
+.projects-written > :first-child {
+  margin-top: 0;
+}
+.projects-written > :last-child {
+  margin-bottom: 0;
+}
+.projects-written :is(p, ul, ol) {
+  margin: 0 0 0.6em;
+}
+.projects-written :is(ul, ol) {
+  padding-left: 1.2em;
+}
+.projects-written-heading {
+  font-weight: 600;
+  color: var(--matter-text-strong);
+}
+.projects-written img {
+  max-width: 100%;
+}
+.projects-written code {
+  font-size: 0.95em;
+  color: var(--matter-text-strong);
+}
+/* Nothing runs past the panel's edge: code wraps, a table scrolls on its own. */
+.projects-written pre {
+  margin: 0 0 0.6em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.projects-written table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.projects-written-more {
+  margin-top: 6px;
+  font-size: 12px;
+}
+/* Written in a dialog with room: as tall as what's written, from a dozen
+   lines up to most of the window, then it scrolls. */
+.projects-instructions {
+  width: 100%;
+  field-sizing: content;
+  min-height: calc(12lh + 14px);
+  max-height: 60vh;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.55;
+}
+/* Files and links: each opens where it lives; Remove shows on hover and focus. */
+.projects-items {
+  margin-inline: -6px;
+}
+.projects-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline: -6px;
+  padding-inline: 6px;
+  border-radius: var(--matter-radius-small);
+  transition: background-color 0.12s;
+}
+.projects-item:hover {
+  background: color-mix(in srgb, var(--matter-text) 5%, transparent);
+}
+.projects-item-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--matter-radius-small);
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--matter-text-strong);
+  text-align: left;
+}
+button.projects-item-open {
+  cursor: pointer;
+}
+.projects-item-open > .projects-glyph {
+  width: 16px;
+  color: var(--matter-text-faint);
+}
+.projects-item-open > .projects-folder-path {
+  font-size: 12px;
+  color: var(--matter-text-secondary);
+}
+.projects-item-title {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.projects-row-actions {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  margin-right: -4px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.projects-item:hover .projects-row-actions,
+.projects-row-actions:focus-within {
+  opacity: 1;
+}
+/* Files and links add from their heading; the hint stays under the items. */
+/* As tall as its buttons, so the heading stays put while a link is written
+   and they are away. */
+.projects-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  margin-bottom: 8px;
+}
+.projects-block-head > h3 {
+  margin: 0;
+}
+.projects-block-actions {
+  display: flex;
+  gap: 4px;
+}
+.projects-hint-line {
+  margin: 0;
+  padding: 0 6px 0 22px;
+  font-size: 11px;
+}
+.projects-items + .projects-hint-line {
+  margin-top: 6px;
+}
+.projects-files {
+  border-radius: var(--matter-radius);
+  transition: background-color 0.12s;
+}
+.projects-files[data-dragging] {
+  background: color-mix(in srgb, var(--matter-accent) 9%, transparent);
+}
+.projects-files[data-dragging] .projects-hint-line {
+  color: var(--matter-text-strong);
+}
+.projects-written + .projects-add,
+.projects-written-more + .projects-add,
+.projects-hint-line + .projects-add {
+  margin-top: 4px;
+}
+.projects-add-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.projects-add-link .projects-input {
+  flex: 1;
+  min-width: 0;
+}

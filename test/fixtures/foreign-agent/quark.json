@@ -1,0 +1,7 @@
+{
+  "id": "projects-foreign",
+  "title": "Foreign agent",
+  "version": "1.0.0",
+  "kit": "2026.11.10.11",
+  "description": "Tests Projects installation isolation."
+}

@@ -1,0 +1,153 @@
+/* Projects draws only in the theme's own inks, so it follows any theme. */
+
+/* ━━ Shared pieces ━━ */
+.projects-glyph {
+  flex: none;
+}
+.projects-hint,
+.projects-quiet {
+  font-size: 12px;
+  color: var(--matter-text-faint);
+}
+.projects-hint {
+  margin: 6px 4px 0;
+}
+/* The page's quiet actions: words in the accent, a tint on hover, as
+   Matter's Add from a quark is drawn. */
+.projects-add {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  align-self: flex-start;
+  gap: 6px;
+  margin-left: -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--matter-radius-small);
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--matter-accent);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.projects-add > .projects-glyph {
+  width: 16px;
+  height: 10px;
+}
+.projects-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--matter-radius-small);
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--matter-accent);
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* A long path shows its end, the folder's own name, and cuts its start. */
+.projects-folder-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+  font-family: var(--matter-font-mono);
+  font-size: 11.5px;
+}
+.projects-folder-path bdi {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.projects-add:hover,
+.projects-add:focus-visible {
+  outline: none;
+  background: var(--matter-raised);
+}
+.projects-add:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+/* The one thing to do here. */
+.projects-primary {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px 0 14px;
+  border: 0;
+  border-radius: var(--matter-radius-small);
+  background: var(--matter-accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--matter-on-accent);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: filter 0.12s;
+}
+.projects-primary:hover {
+  filter: brightness(1.08);
+}
+.projects-primary:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--matter-accent) 55%, transparent);
+  outline-offset: 2px;
+}
+.projects-input {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--matter-text-strong);
+}
+
+.projects-state {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--matter-warn);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--matter-warn) 22%, transparent);
+}
+.projects-state[data-state="failed"] {
+  background: var(--matter-danger);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--matter-danger) 22%, transparent);
+}
+
+.projects-agent-mark {
+  --projects-mark-size: var(--projects-mark);
+  --projects-mark-radius: 5px;
+  --projects-mark-ink: var(--projects-agent, var(--matter-text-faint));
+  position: relative;
+  flex: none;
+  display: inline-block;
+  width: var(--projects-mark-size);
+  height: var(--projects-mark-size);
+  padding: calc(var(--projects-mark-size) * 0.2);
+  box-sizing: border-box;
+  border-radius: var(--projects-mark-radius);
+  background: color-mix(in srgb, var(--projects-mark-ink) 15%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--projects-mark-ink) 28%, transparent);
+}
+.projects-agent-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: var(--projects-mark-ink);
+  shape-rendering: crispEdges;
+}
+.projects-glyph-12 {
+  width: 12px;
+  height: 12px;
+}
+.projects-glyph-14 {
+  width: 14px;
+  height: 14px;
+}

@@ -1,0 +1,120 @@
+/* ━━ Dialogs ━━ */
+/* Beside the rest of a new project: they can wait, and the dialog stays whole. */
+.projects-instructions.projects-instructions-first {
+  min-height: calc(5lh + 14px);
+}
+.projects-dialog {
+  max-height: calc(100dvh - 32px);
+  overflow: hidden;
+  gap: 18px;
+  padding: 22px 22px 18px;
+}
+/* The fields scroll and the actions stay below them, never over them, at
+   every width: a plain box scrolls, as a fieldset doesn't reliably, and the
+   fieldset inside it only disables the fields while their save runs. */
+.projects-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  /* Room for a field's focus ring, which the scrolling edge would clip. */
+  margin: -3px;
+  padding: 3px;
+}
+.projects-dialog-fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.projects-dialog-fields > * {
+  flex-shrink: 0;
+}
+.projects-dialog h2 {
+  flex: none;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--matter-text-strong);
+}
+/* A choice's row: its name at the start, its menu as wide as its choice at the end. */
+.projects-field-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.projects-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.projects-label {
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--matter-text-secondary);
+}
+.projects-name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+.projects-name-row > .projects-field:first-child {
+  flex: 1 1 220px;
+}
+/* The engine beside the name, its limits under its menu. */
+.projects-name-row > .projects-field + .projects-field {
+  flex: 0 1 220px;
+  min-width: 0;
+}
+.projects-folder-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--matter-border);
+  border-radius: var(--matter-radius-small);
+  background: var(--matter-sunken);
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--matter-text-strong);
+  text-align: left;
+  cursor: pointer;
+}
+.projects-folder-pick:hover {
+  border-color: color-mix(in srgb, var(--matter-text) 30%, transparent);
+}
+/* No folder yet: a place to choose one. */
+.projects-folder-pick[data-empty] {
+  border-style: dashed;
+  background: none;
+  color: var(--matter-text-secondary);
+}
+.projects-folder-pick[data-empty]:hover {
+  border-color: var(--matter-accent);
+  color: var(--matter-text-strong);
+}
+.projects-folder-pick .projects-link {
+  font-size: 12px;
+}
+.projects-dialog-actions {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 2px;
+}
+/* An engine's limits, in line with its menu. */
+.projects-field > .projects-hint {
+  margin: 0;
+}

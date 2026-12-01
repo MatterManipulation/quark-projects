@@ -1,0 +1,37 @@
+{
+  "name": "projects",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "description": "Projects for Matter: a folder, instructions, a main agent and chats.",
+  "scripts": {
+    "typecheck": "matter-quark check",
+    "test": "matter-quark test",
+    "check": "biome check .",
+    "validate": "npm run typecheck && npm test && npm run check"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "npm",
+      "version": ">=12",
+      "onFail": "error"
+    }
+  },
+  "dependencies": {
+    "better-sqlite3": "13.0.3",
+    "react-markdown": "10.1.0",
+    "remark-breaks": "4.0.0",
+    "remark-gfm": "4.0.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.6",
+    "@types/better-sqlite3": "9.6.0"
+  },
+  "allowScripts": {
+    "esbuild": true,
+    "fsevents": false,
+    "koffi": false,
+    "better-sqlite3": false
+  }
+}

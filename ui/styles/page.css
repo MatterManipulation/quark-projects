@@ -1,0 +1,129 @@
+.projects-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  container-type: inline-size;
+}
+.projects-pane-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 16px 8px 24px;
+  border-bottom: 1px solid var(--matter-border-subtle);
+  color: var(--matter-text-secondary);
+}
+
+.projects-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 6px;
+  margin-left: -6px;
+  border: 0;
+  border-radius: var(--matter-radius-small);
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--matter-text-strong);
+  cursor: text;
+}
+.projects-title-text {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.projects-title > .projects-glyph {
+  color: var(--matter-text-faint);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.projects-title:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--matter-text) 6%, transparent);
+}
+.projects-title:is(:hover, :focus-visible) > .projects-glyph {
+  opacity: 1;
+}
+.projects-title:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--matter-accent) 65%, transparent);
+}
+/* As wide as what's written, so nothing beside it moves while renaming. */
+.projects-title-input {
+  field-sizing: content;
+  min-width: 8ch;
+  max-width: min(420px, 60%);
+  flex: none;
+  height: 28px;
+  padding: 0 8px;
+  margin-left: -6px;
+  border: 1px solid var(--matter-accent);
+  border-radius: var(--matter-radius-small);
+  background: var(--matter-sunken);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--matter-accent) 15%, transparent);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--matter-text-strong);
+}
+.projects-title-input:focus {
+  outline: none;
+}
+/* The conversation takes what the page has left. */
+.projects-conversation {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* A chat being deleted, in place of its conversation. */
+.projects-going {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 24px;
+}
+/* Something the person acts on: a quiet card in its tone's ink. */
+.projects-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px 9px 14px;
+  border: 1px solid color-mix(in srgb, var(--projects-tone) 38%, transparent);
+  border-radius: var(--matter-radius);
+  background: color-mix(in srgb, var(--projects-tone) 8%, var(--matter-window));
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--matter-text-strong);
+  --projects-tone: var(--matter-accent);
+}
+.projects-notice[data-tone="danger"] {
+  --projects-tone: var(--matter-danger);
+}
+.projects-notice-text {
+  flex: 1;
+  min-width: 0;
+}
+/* The way on from what Matter says it couldn't do, at the input's end. */
+.projects-retry {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* An empty project: who the person talks to here, and what it works with. */
+.projects-empty {
+  max-width: 340px;
+  margin: max(48px, 24vh) auto 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  text-align: center;
+  color: var(--matter-text-secondary);
+}

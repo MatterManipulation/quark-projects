@@ -1,0 +1,37 @@
+/* A held project's preview: its main agent's latest answer. */
+.projects-glance-answer {
+  margin: 0;
+  font-size: 13px;
+  color: var(--matter-text);
+}
+.projects-glance-answer blockquote {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+/* Its paragraphs, lists and headings read as one short passage, at the box's own size. */
+.projects-glance-answer blockquote > * {
+  margin: 0 0 6px;
+  font-size: inherit;
+}
+.projects-glance-answer blockquote > :last-child {
+  margin-bottom: 0;
+}
+.projects-glance-answer :is(ul, ol) {
+  padding-left: 18px;
+}
+.projects-glance-answer code {
+  font-family: var(--matter-font-mono);
+  font-size: 12px;
+}
+.projects-glance-caption {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--matter-text-faint);
+}

@@ -1,0 +1,526 @@
+/* ━━ Sidebar ━━ */
+.projects-sidebar {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 6px 16px;
+  /* Each computer's name (OnEach) lines up with the rows. */
+  --matter-computer-inset: var(--projects-row-x);
+}
+/* One computer's projects: its rows lie in the sidebar's own column. */
+.projects-block-of {
+  display: contents;
+}
+/* Its computer away: as last read, quiet even when reached for. */
+.projects-block-of[data-away] :is(.projects-group, .projects-section-head) {
+  opacity: 0.7;
+}
+/* What was refused, in line with the rows. */
+.projects-sidebar-problem {
+  padding: 2px var(--projects-row-x) 6px;
+}
+.projects-find {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 10px;
+}
+.projects-search {
+  flex: 1;
+}
+.projects-list,
+.projects-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.projects-sidebar {
+  /* Its rows' states give way as it narrows, whatever the window (see .projects-row-state). */
+  container: projects-rail / inline-size;
+  --projects-mark: 25px;
+  --projects-row-x: 8px;
+  --projects-col-gap: 10px;
+}
+.projects-group {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+/* Those with no section, a group like any other, its heading none. Each group
+   owns the room under it, so no pointer between groups is nowhere: a drop there
+   goes at the end of the group above. */
+.projects-loose {
+  display: flex;
+  flex-direction: column;
+}
+.projects-loose:not(:empty),
+.projects-section {
+  padding-bottom: 12px;
+}
+/* ━━ Dragging a project ━━
+   The group it would land in is tinted softly, and a line shows the place. None
+   of it takes room: what is under the pointer never moves as it shows. */
+.projects-group[data-drop]::before,
+.projects-section[data-over]:has(> [hidden])::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset-inline: 6px 2px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--matter-accent);
+  pointer-events: none;
+}
+.projects-group[data-drop="before"]::before {
+  top: -2px;
+}
+.projects-group[data-drop="end"]::before {
+  bottom: -2px;
+}
+/* Folded, in its own room under its heading. */
+.projects-section[data-over]:has(> [hidden])::after {
+  bottom: 6px;
+}
+:is(.projects-loose, .projects-section)[data-over] {
+  border-radius: var(--matter-radius-small);
+  background: color-mix(in srgb, var(--matter-accent) 8%, transparent);
+}
+/* Over the Find row, while a project with a section drags. It scrolls with the
+   list, so it never comes over a row: under the pointer as a drag starts, that
+   would cancel the drag. */
+.projects-no-section {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--matter-border);
+  border-radius: var(--matter-radius-small);
+  background: var(--matter-raised);
+  font-size: 12px;
+  color: var(--matter-text-faint);
+}
+/* At the end of a computer's name, its own size, on the sidebar's solid
+   ground, so a long name never shows through it. */
+.projects-no-section[data-beside] {
+  position: static;
+  padding: 0 10px;
+  line-height: 22px;
+  white-space: nowrap;
+}
+.projects-no-section[data-over] {
+  border-color: color-mix(in srgb, var(--matter-accent) 55%, transparent);
+  background: color-mix(in srgb, var(--matter-accent) 12%, var(--matter-raised));
+  color: var(--matter-text);
+}
+.projects-row-title {
+  min-width: 0;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.projects-section {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+  padding-inline: 0;
+  padding-top: 0;
+  border: 0;
+}
+.projects-section-head {
+  display: flex;
+  align-items: center;
+  padding-right: 3px;
+}
+.projects-section-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 24px;
+  padding: 0 var(--projects-row-x);
+  border: 0;
+  border-radius: var(--matter-radius-small);
+  background: none;
+  font: inherit;
+  color: var(--matter-text-faint);
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.12s;
+}
+.projects-section-name:hover {
+  color: var(--matter-text-secondary);
+}
+.projects-section-name > .projects-row-title {
+  flex: 0 1 auto;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.projects-project {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.projects-project-actions {
+  position: absolute;
+  inset-block: 0;
+  right: 3px;
+  display: flex;
+  align-items: center;
+}
+/* What a row offers: quiet until it is in hand, always there for the keyboard. */
+.projects-section-options,
+.projects-project-actions {
+  opacity: 0;
+}
+.projects-section-head:is(:hover, :has(:focus-visible), [data-menu]) > .projects-section-options,
+.projects-project:is(:hover, :has(:focus-visible), [data-menu]) > .projects-project-actions {
+  opacity: 1;
+}
+.projects-group .projects-nest li {
+  display: flex;
+  flex-direction: column;
+}
+.projects-row-line {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.projects-row-hold {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.projects-row-menu {
+  position: absolute;
+  inset-block: 0;
+  right: 2px;
+  display: flex;
+  align-items: center;
+  opacity: 0;
+}
+.projects-row-hold:is(:hover, :has(:focus-visible), [data-menu]) > .projects-row-menu {
+  opacity: 1;
+}
+.projects-row-hold > .projects-row:has(~ .projects-row-menu) {
+  padding-right: 30px;
+}
+.projects-row-hold:is(:hover, [data-menu]) > .projects-row:not([aria-current="page"]) {
+  background: color-mix(in srgb, var(--matter-text) 6%, transparent);
+  color: var(--matter-text);
+}
+.projects-row-pin {
+  flex: none;
+  display: inline-flex;
+  color: var(--matter-text-faint);
+}
+.projects-row {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  padding: 3px var(--projects-row-x);
+  border: 0;
+  border-radius: var(--matter-radius-small);
+  background: none;
+  font: inherit;
+  color: var(--matter-text-secondary);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+}
+.projects-row > .projects-row-title {
+  flex: 1;
+  /* A name keeps a few letters whatever stands beside it. */
+  min-width: 0;
+}
+.projects-row:hover {
+  background: color-mix(in srgb, var(--matter-text) 6%, transparent);
+  color: var(--matter-text);
+}
+.projects-row[aria-current="page"] {
+  background: color-mix(in srgb, var(--matter-accent) 15%, transparent);
+  color: var(--matter-text-strong);
+}
+.projects-project > .projects-row {
+  gap: var(--projects-col-gap);
+  min-height: 33px;
+  color: var(--matter-text);
+}
+.projects-project > .projects-row[data-open] {
+  color: var(--matter-text-strong);
+}
+/* Finished while the person looked elsewhere: its name leads, as unread mail's does. */
+.projects-row[data-unseen] > .projects-row-title {
+  color: var(--matter-text-strong);
+  font-weight: 600;
+}
+.projects-project > .projects-row[data-open] > .projects-row-title {
+  font-weight: 600;
+}
+/* Buttons have room before the pointer reaches the row. */
+.projects-project > .projects-row {
+  padding-right: 56px;
+}
+/* The keyboard's place, quietly: the selected row says enough on its own. */
+.projects-row:focus-visible,
+.projects-section-name:focus-visible,
+.projects-result:focus-visible,
+.projects-item-open:focus-visible,
+.projects-fold-line:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--matter-accent) 65%, transparent);
+}
+/* How a row stands: a small ring while it works, words when it needs the person. */
+.projects-row-meta {
+  flex: none;
+  font-size: 11.5px;
+  line-height: 18px;
+  color: var(--matter-text-faint);
+  white-space: nowrap;
+}
+/* How a row stands, at its end, in a glance: a colour for what it is (the
+   accent for work, warn for the person, danger for a failure), the words
+   only where the person must act, and how long in the faint ink after. */
+.projects-row-state {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  line-height: 18px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--matter-text-secondary);
+}
+.projects-row-state[data-state="working"] {
+  color: var(--matter-accent);
+}
+.projects-row-state[data-state="asks"] {
+  color: var(--matter-warn);
+}
+/* Waiting on its own work is calmer than working: still, in the faint ink. */
+.projects-row-state[data-state="waiting"] {
+  color: var(--matter-text-faint);
+}
+.projects-row-waiting {
+  width: 12px;
+  height: 12px;
+}
+.projects-row-state[data-state="failed"] {
+  color: var(--matter-danger);
+}
+.projects-row-state .conversation-working {
+  margin-left: 0;
+}
+.projects-row-state-time {
+  color: var(--matter-text-faint);
+}
+.projects-row-state[data-state="working"] > .projects-row-state-time {
+  color: inherit;
+}
+/* A state's sign: a dot with room to point at, which says itself in Matter's
+   Tooltip. A failure always says itself so, its why and next step there;
+   what waits on the person only where the rail is too narrow for its words. */
+.projects-row-sign {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 18px;
+  margin-inline: -4px;
+}
+.projects-row-sign::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 22%, transparent);
+}
+.projects-row-state[data-state="asks"] > .projects-row-sign {
+  display: none;
+}
+/* As the rail narrows, a row's state gives up its words before its name
+   gives up letters: first the time, then what waits on the person becomes its sign. A
+   docked rail runs from 244px inside down to 128 (Matter's SIDEBAR_LEAST). */
+@container projects-rail (width < 200px) {
+  .projects-row-in-hand,
+  .projects-row-state-time {
+    display: none;
+  }
+}
+@container projects-rail (width < 176px) {
+  .projects-group {
+    --projects-mark: 16px;
+    --projects-col-gap: 6px;
+  }
+  /* Its words stay for a screen reader; the eye has the sign. */
+  .projects-row-state[data-state="asks"] > .projects-row-state-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .projects-row-state[data-state="asks"] > .projects-row-sign {
+    display: inline-grid;
+  }
+}
+/* Finished while the person looked elsewhere: a dot, as unread mail has. */
+.projects-row-state-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--matter-accent);
+}
+
+.projects-row-in-hand {
+  visibility: hidden;
+}
+.projects-row:is(:hover, :focus-visible) > .projects-row-in-hand,
+.projects-row-hold:is(:hover, :has(:focus-visible), [data-menu])
+  > .projects-row
+  > .projects-row-in-hand {
+  visibility: visible;
+}
+/* Said to whoever can't see the mark. */
+.projects-unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* A project's rail runs down the middle of its mark; its chat rows start just right of it. */
+.projects-nest {
+  list-style: none;
+  margin: 1px 0 2px calc(var(--projects-row-x) + var(--projects-mark) / 2 - 0.5px);
+  padding: 0 0 0 2px;
+  border-left: 1px solid var(--matter-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+/* No project yet: what one is, and the way to make one, where the eye starts. */
+.projects-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  height: 100%;
+  padding: 24px 24px 12vh;
+  text-align: center;
+}
+.projects-welcome p {
+  max-width: 340px;
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--matter-text-secondary);
+}
+/* What a search finds: where, and the line that holds it, matched words marked. */
+.projects-results {
+  gap: 2px;
+}
+.projects-result {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 7px 10px 8px;
+  border: 0;
+  border-radius: var(--matter-radius-small);
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.projects-result:hover {
+  background: color-mix(in srgb, var(--matter-text) 6%, transparent);
+}
+.projects-result[aria-current="page"] {
+  background: color-mix(in srgb, var(--matter-accent) 15%, transparent);
+}
+.projects-result-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--matter-text-strong);
+}
+.projects-result-where {
+  font-size: 11.5px;
+  color: var(--matter-text-faint);
+}
+.projects-result-line {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--matter-text-secondary);
+}
+.projects-result-line mark {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--matter-warn) 28%, transparent);
+  color: var(--matter-text-strong);
+}
+
+.projects-fold-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  height: 28px;
+  margin-top: 2px;
+  padding: 0 var(--projects-row-x);
+  border: 0;
+  border-radius: var(--matter-radius-small);
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--matter-text-faint);
+  cursor: pointer;
+}
+.projects-fold-line:hover {
+  color: var(--matter-text-strong);
+}
+/* Folded, a dot says something archived needs the person. */
+.projects-fold-line > .projects-state {
+  margin-left: 2px;
+}
+/* Held open by the row the person is on: it can't close over it. */
+.projects-fold-line:disabled {
+  color: var(--matter-text-faint);
+  cursor: default;
+}
+/* A row's name as a field, in the row's place, by Rename…. */
+.projects-rename {
+  flex: 1;
+  min-width: 0;
+  margin: 2px 0;
+}

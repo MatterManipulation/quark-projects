@@ -1,0 +1,33 @@
+/* Under a finger, as Matter's own frame (`pointer: coarse`): every row and its
+   buttons take a target of 40 px, Find's results too, and what hover would show stays in sight. A
+   control that is live is seen: a row's ⋯, New chat, a file's Remove, the
+   folder's options. Each row keeps room at its end for its buttons, so none
+   lies over what picks the row. */
+@media (pointer: coarse) {
+  .projects-row,
+  .projects-project > .projects-row,
+  .projects-section-name,
+  .projects-fold-line,
+  .projects-item-open,
+  .projects-title,
+  .projects-add,
+  .projects-result {
+    min-height: 40px;
+  }
+  .projects-section-options,
+  .projects-project-actions,
+  .projects-row-menu,
+  .projects-row-actions {
+    opacity: 1;
+  }
+  .projects-row-hold > .projects-row > .projects-row-in-hand {
+    visibility: visible;
+  }
+  /* New chat and ⋯ at a project's end; ⋯ at a chat's. */
+  .projects-project > .projects-row {
+    padding-right: 86px;
+  }
+  .projects-row-hold > .projects-row:has(~ .projects-row-menu) {
+    padding-right: 44px;
+  }
+}

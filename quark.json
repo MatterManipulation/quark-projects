@@ -1,0 +1,29 @@
+{
+  "id": "projects",
+  "title": "Projects",
+  "version": "0.14.0",
+  "kit": "2026.11.30.14",
+  "description": "Keep work in a project with its folder, instructions, main agent and chats.",
+  "guides": [
+    {
+      "title": "Start a project",
+      "body": "Choose **New project**, pick its folder and agent, then talk to the main agent on the project's page. Rename the main agent in **Edit project…**. In the side panel, write **Instructions**, add files and links, or choose **Add from a quark** for items from other quarks. Every agent in the project starts from these."
+    },
+    {
+      "title": "Chats",
+      "body": "Use **+** beside a project to start a chat. Chats sit below it, pinned first. Use **⋯**, a right click, or Menu or Shift+F10 for **Pin** or **Archive** at rest. **Archived** holds them until unarchived, written to or working. A row says how its agent stands and since when: moving dots while working, **Waiting** while it waits on its subagents, or what it asks of you, a blue dot and bold name when finished since you looked, or a red dot on failure, whose hover says why. Agents can start and rename chats too; an agent’s deletion asks on a card naming what goes and what work it stops."
+    },
+    {
+      "title": "Sections",
+      "body": "Drag a project within or between sections. **Remove from section** in its menu takes it out of a section. Its **⋯** menu also moves it, opens **Edit project…** or offers **New section…**. A section disappears when its last project leaves. Click its heading to fold it. A dot on the folded heading means something inside needs you. The heading's **⋯** renames or moves the section; **Generate name** there, and on a project's or a chat's **⋯**, lets your Quick answers model name it."
+    },
+    {
+      "title": "From your other quarks",
+      "body": "Other quarks can write to a project's main agent. A project held as a gluon shows its main agent's latest answer."
+    }
+  ],
+  "window": {
+    "width": 1100,
+    "height": 720
+  }
+}
