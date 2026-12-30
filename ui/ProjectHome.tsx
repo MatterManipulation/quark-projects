@@ -11,10 +11,11 @@ import type { Chat, Project } from "../src/model.js";
 import { projectsService } from "../src/service.js";
 import { conversationGlance } from "../src/states.js";
 import { Line } from "./Line.js";
+import { LookedContext, useLooked } from "./looked.js";
 import { useNewChat } from "./newChat.js";
 import { isShown, Rail, useRailActs } from "./ProjectGroup.js";
 import { ProjectItems } from "./ProjectItems.js";
-import { Gluons, InstructionsDialog } from "./ProjectPanel.js";
+import { Gluons, InstructionsSheet } from "./ProjectPanel.js";
 import type { Shown } from "./ProjectsWindow.js";
 import type { ProblemWords } from "./parts.js";
 import type { views } from "./views.js";
@@ -42,7 +43,8 @@ export function ProjectHome({
   const { problems, ...acts } = useRailActs({ chats, live, shown, show });
   const newChat = useNewChat(show);
   const [unfolded, setUnfolded] = useState(false);
-  const [writing, setWriting] = useState(false);
+  const [reading, setReading] = useState(false);
+  const looked = useLooked(live.agents);
   const [uncopied, setUncopied] = useState<ProblemWords>();
   const copy = () =>
     void navigator.clipboard.writeText(project.folder).then(
@@ -55,7 +57,7 @@ export function ProjectHome({
       <WindowActions
         more={[
           [
-            { label: "Instructions…", icon: "read", onSelect: () => setWriting(true) },
+            { label: "Instructions…", icon: "read", onSelect: () => setReading(true) },
             { label: "Copy folder path", icon: "copy", detail: project.folder, onSelect: copy },
           ],
         ]}
@@ -65,20 +67,22 @@ export function ProjectHome({
         {main && (
           <Line
             title={<span className="projects-row-title">{main.name}</span>}
-            glance={conversationGlance(main, live.agents[main.key], undefined)}
+            glance={conversationGlance(main, live.agents[main.key], looked[main.key])}
             at={live.agents[main.key]?.answer?.at}
             now={acts.now}
             current={isShown(shown, { project: project.id })}
             onClick={() => show({ project: project.id })}
           />
         )}
-        <Rail
-          name={project.name}
-          chats={chats}
-          acts={acts}
-          unfolded={unfolded}
-          toggle={() => setUnfolded(!unfolded)}
-        />
+        <LookedContext value={looked}>
+          <Rail
+            name={project.name}
+            chats={chats}
+            acts={acts}
+            unfolded={unfolded}
+            toggle={() => setUnfolded(!unfolded)}
+          />
+        </LookedContext>
         {problems}
       </section>
       <ProjectItems project={project} client={client} />
@@ -91,7 +95,9 @@ export function ProjectHome({
           onSelect: () => newChat.start(project.id, "head"),
         }}
       />
-      {writing && <InstructionsDialog project={project} close={() => setWriting(false)} />}
+      {reading && (
+        <InstructionsSheet project={project} client={client} close={() => setReading(false)} />
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 import {
   all,
   atRest,
+  back,
   button,
   chatOf,
   click,
@@ -15,6 +16,7 @@ import {
   named,
   nameOf,
   one,
+  pageShown,
   picks,
   region,
   requested,
@@ -126,6 +128,10 @@ test("a project's own page has its chats, then its files, its instructions behin
   );
   expect(all("region", "Instructions", own)).toEqual([]);
   await click(button("Instructions…", more(1)));
+  // Read first, as the desk's panel has them; Edit writes them.
+  expect(one("dialog").textContent).toContain("Keep costs under 2000.");
+  expect(all("textbox", "Instructions")).toEqual([]);
+  await click(button("Edit", one("dialog")));
   expect(one<HTMLTextAreaElement>("textbox", "Instructions").value).toBe("Keep costs under 2000.");
   await click(button("Cancel", one("dialog")));
   const [main] = all("button", undefined, one("region", "Chats", own));
@@ -142,4 +148,68 @@ test("with no project the list says what one is, and its bar makes the first", a
   expect(sidebar().textContent).toContain("A project is a folder your agents work in");
   await click(button("New project", region("Bar Projects")));
   expect(one("dialog").textContent).toContain("New project");
+});
+
+/** The list's agents, Seed list's at rest since `since`. */
+const finished = (since: number) => ({
+  ...live,
+  agents: {
+    chath2: { status: { ...atRest, since, ended: { outcome: "completed" as const } } },
+  },
+});
+
+test("a chat that finishes after Back is marked in the list and on its project's page until it is in sight again", async () => {
+  vi.setSystemTime(NOW);
+  inTheHand();
+  await draw({ project: "p2" }, { store: seeds, value: finished(NOW - 60_000) });
+  const marked = () =>
+    [sidebar(), one("region", "Chats", home("Garden"))].map(
+      (page) => all("img", "Finished", page).length,
+    );
+  await click(button("Seed list 3m", sidebar()));
+  expect(pageShown()).toBe("item");
+  await back();
+  expect(pageShown()).toBe("list");
+  expect(marked()).toEqual([0, 0]);
+  await draw({ project: "p2" }, { store: seeds, value: finished(NOW) });
+  expect(marked()).toEqual([1, 1]);
+  await click(
+    all("button", undefined, one("list", "Chats of Garden", sidebar()))[0] as HTMLElement,
+  );
+  expect(marked()).toEqual([0, 0]);
+});
+
+test("Archived folds again after one of its chats was opened from it", async () => {
+  vi.setSystemTime(NOW);
+  inTheHand();
+  const archived = {
+    ...seeds,
+    conversations: seeds.conversations.map((each) =>
+      each.id === "h2" ? { ...each, kept: { as: "archived" as const, at: NOW } } : each,
+    ),
+  };
+  await draw({ project: "p2" }, { store: archived });
+  await click(button("Archived 1", sidebar()));
+  await click(button("Seed list 3m", sidebar()));
+  await back();
+  await click(button("Archived 1", sidebar()));
+  expect(rows("Garden")).toEqual(["Garden Gardener", "New chat in Garden", "Archived 1"]);
+});
+
+test("a chat or a project deleted from its page leaves the list showing", async () => {
+  vi.setSystemTime(NOW);
+  inTheHand();
+  await draw({ project: "p2" }, { store: seeds });
+  await click(button("Seed list 3m", sidebar()));
+  expect(pageShown()).toBe("item");
+  const without = { ...seeds, conversations: seeds.conversations.filter(({ id }) => id !== "h2") };
+  await draw({ project: "p2" }, { store: without });
+  expect(pageShown()).toBe("list");
+  await click(button("Garden Gardener", sidebar()));
+  expect(pageShown()).toBe("item");
+  await draw(
+    { project: "p2" },
+    { store: { ...without, projects: without.projects.filter(({ id }) => id !== "p2") } },
+  );
+  expect(pageShown()).toBe("list");
 });

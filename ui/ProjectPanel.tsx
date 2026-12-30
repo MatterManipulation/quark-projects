@@ -18,7 +18,15 @@ import {
   useInHand,
 } from "@matter/ui";
 import * as Schema from "effect/Schema";
-import { type ReactNode, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import ReactMarkdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
@@ -156,13 +164,11 @@ const HEADINGS_AS_LINES = {
   h6: asLine,
 };
 
-/** What the person wrote, its Markdown as formatting: its first lines, and
- * all of it once they ask or the keyboard reaches past them. Its links open in
- * the person's browser, saying why when one can't, and its headings read as
- * strong lines, not sections of the panel. */
-function Clamped({ text, client }: { text: string; client: QuarkClient }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
+/** What the person wrote, its Markdown as formatting (`words`). Its links open
+ * in the person's browser, saying why when one can't (`unopened`), and its
+ * headings read as strong lines, not sections of the panel. `reached` hears
+ * the keyboard come to a link. */
+function useWritten(text: string, client: QuarkClient, reached?: () => void) {
   const [unopened, setUnopened] = useState<ProblemWords>();
   // One component while the client lasts: a new one would remake each link at every update.
   const components = useMemo(
@@ -171,8 +177,7 @@ function Clamped({ text, client }: { text: string; client: QuarkClient }) {
         <a
           href={href}
           onFocus={(event) => {
-            // The keyboard, reaching a link its first lines may clip.
-            if (event.target.matches(":focus-visible")) setOpen(true);
+            if (event.target.matches(":focus-visible")) reached?.();
           }}
           onClick={(event) => {
             event.preventDefault();
@@ -192,7 +197,25 @@ function Clamped({ text, client }: { text: string; client: QuarkClient }) {
       ),
       ...HEADINGS_AS_LINES,
     }),
-    [client],
+    [client, reached],
+  );
+  const words = (
+    <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]} components={components}>
+      {text}
+    </ReactMarkdown>
+  );
+  return { words, unopened };
+}
+
+/** What the person wrote in the panel: its first lines, and all of it once
+ * they ask or the keyboard reaches a link those may clip. */
+function Clamped({ text, client }: { text: string; client: QuarkClient }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const { words, unopened } = useWritten(
+    text,
+    client,
+    useCallback(() => setOpen(true), []),
   );
   // Whether it runs past its first lines at the panel's width now.
   const [long, setLong] = useState(false);
@@ -213,9 +236,7 @@ function Clamped({ text, client }: { text: string; client: QuarkClient }) {
         data-open={open || undefined}
         data-long={(long && !open) || undefined}
       >
-        <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]} components={components}>
-          {text}
-        </ReactMarkdown>
+        {words}
       </div>
       {long && (
         <button
@@ -232,9 +253,47 @@ function Clamped({ text, client }: { text: string; client: QuarkClient }) {
   );
 }
 
+/** The instructions in the hand: read whole, Edit writing them in the
+ * dialog's place; with none yet, that dialog at once. */
+export function InstructionsSheet({
+  project,
+  client,
+  close,
+}: {
+  project: Project;
+  client: QuarkClient;
+  close(): void;
+}) {
+  const heading = useId();
+  const [writing, setWriting] = useState(!project.instructions);
+  const { words, unopened } = useWritten(project.instructions, client);
+  if (writing) return <InstructionsDialog project={project} close={close} />;
+  return (
+    <ModalBackdrop onClose={close} label="Close Instructions">
+      <ModalPanel width="medium" aria-labelledby={heading} className="projects-dialog">
+        <h2 id={heading}>Instructions</h2>
+        <div className="projects-dialog-body">
+          <div className="projects-written" data-open="">
+            {words}
+          </div>
+          {unopened && <ProblemNotice problem={unopened} />}
+        </div>
+        <div className="projects-dialog-actions">
+          <Button variant="ghost" onClick={close}>
+            Close
+          </Button>
+          <Button variant="primary" onClick={() => setWriting(true)}>
+            Edit
+          </Button>
+        </div>
+      </ModalPanel>
+    </ModalBackdrop>
+  );
+}
+
 /** The instructions written with room: saved when the person says, which each
  * agent takes before its next turn. */
-export function InstructionsDialog({ project, close }: { project: Project; close(): void }) {
+function InstructionsDialog({ project, close }: { project: Project; close(): void }) {
   const heading = useId();
   // Until the person writes, as they stand now: what an agent or another
   // window changed meanwhile isn't theirs to undo.

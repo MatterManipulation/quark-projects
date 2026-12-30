@@ -7,6 +7,7 @@ import {
   type TestProblem,
   testClient,
   testFailure,
+  testFrame,
   testGluons,
   testPeers,
   testWindowPort,
@@ -28,9 +29,8 @@ import { pageStarts, type Shown } from "../ui/ProjectsWindow.js";
 /** Matter draws an agent's conversation and tests it; Projects' part is what it
  * hands Matter, kept here by agent key, with the quark's own lines drawn. */
 const hoisted = vi.hoisted(
-  (): { handed: Map<string, AgentConversationProps>; picks: number[]; hand: boolean } => ({
+  (): { handed: Map<string, AgentConversationProps>; picks: number[] } => ({
     picks: [],
-    hand: false,
     handed: new Map(),
   }),
 );
@@ -56,15 +56,19 @@ vi.mock("@matter/ui", async (importActual) => {
   return {
     ...actual,
     // What the sidebar says it picked, which a drawer over the page puts itself away for.
-    useSidebar: () => ({
-      collapsed: false,
-      endPanelCollapsed: false,
-      picked: () => void hoisted.picks.push(Date.now()),
-    }),
-    useInHand: () => hoisted.hand,
+    useSidebar: () => {
+      const sidebar = actual.useSidebar();
+      return {
+        ...sidebar,
+        picked: () => {
+          hoisted.picks.push(Date.now());
+          sidebar.picked();
+        },
+      };
+    },
     // In the hand, a page's bar and what its "…" holds, as Matter's frame draws them.
     WindowDock: ({ label, children, lead }: ComponentProps<typeof WindowDock>) =>
-      hoisted.hand && (
+      actual.useInHand() && (
         <section aria-label={`Bar ${label}`}>
           {children}
           {lead && (
@@ -75,8 +79,8 @@ vi.mock("@matter/ui", async (importActual) => {
         </section>
       ),
     WindowActions: (props: ComponentProps<typeof WindowActions>) => {
-      const { WindowActions } = actual;
-      if (!hoisted.hand) return <WindowActions {...props} />;
+      const { WindowActions, useInHand } = actual;
+      if (!useInHand()) return <WindowActions {...props} />;
       return (
         <section aria-label="More">
           {(props.more ?? []).flat().map((each) => (
@@ -105,10 +109,22 @@ vi.mock("@matter/ui", async (importActual) => {
   };
 });
 export const conversation = hoisted;
+/** The phone's page the window is drawn on, once `inTheHand`. */
+let phone: ReturnType<typeof testFrame> | undefined;
 /** The page is in the hand from the next draw on, until the test ends. */
 export const inTheHand = () => {
-  hoisted.hand = true;
+  phone = testFrame({ hand: true });
 };
+/** The phone's Back. */
+export const back = () => act(async () => void phone?.back());
+/** The page that shows in the hand, the only one in reach. */
+export const pageShown = () =>
+  (["list", "item", "end"] as const).find(
+    (_, at) =>
+      !document
+        .querySelector([".matter-sidebar", ".matter-sidebar-main", ".matter-end-panel"][at] ?? "")
+        ?.hasAttribute("inert"),
+  );
 /** How many times the sidebar said it picked a place. */
 export const picks = () => hoisted.picks.length;
 export const handed = (key: string): AgentConversationProps => {
@@ -458,7 +474,7 @@ beforeEach(() => {
   root = createRoot(container);
   requested.length = 0;
   hoisted.picks.length = 0;
-  hoisted.hand = false;
+  phone = undefined;
   reads.length = 0;
   named = [];
   refusing.clear();
@@ -518,9 +534,8 @@ export async function draw(
     }
     const quark = { id: "projects", installation: drawn.page };
     const body = gluons.wrap(<Suspense>{shown}</Suspense>);
-    root.render(
-      (here ? drawn.run.window(body, { quark }) : drawn.away.window(body, { quark })).element,
-    );
+    const { element } = (here ? drawn.run : drawn.away).window(body, { quark });
+    root.render(phone ? phone.wrap(element) : element);
   });
 }
 /** The window closed, and the next `draw` a new one over a new run. */

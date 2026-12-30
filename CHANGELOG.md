@@ -4,7 +4,8 @@
 
 - On a phone the list has every project with its chats: tap one to open it, or the **+** beside a project to start one. **Find** and **New project** are in the bar at the foot. A row says under its name what it waits for or why it failed.
 - On a phone a chat has one title, its own. Its **…**, or holding its row, pins, renames or archives it, and **…** deletes it; a project's works the same way.
-- On a phone the panel's button opens the project's own page: its chats, then its files, links and gluons, with **Instructions** and **Copy folder path** in its **…** and **New chat** in the bar.
+- On a phone the panel's button opens the project's own page: its chats, then its files, links and gluons, with **Instructions** (to read, links and all, or **Edit**) and **Copy folder path** in its **…** and **New chat** in the bar.
+- On a phone a chat that finishes while you are at the list, or on its project's own page, is marked there until you open it. Deleting the chat or project you are in goes back to the list.
 - With Projects on more than one computer, the **+** at a computer's name makes a project there. A computer that can't be reached keeps its projects listed, dimmed. With one computer nothing changes.
 - **New project** offers Antigravity, which can't start a new chat from an earlier point. A chat whose agent refused its tools says **Tools refused · Choose another agent**.
 - A project’s folder accepts `~/…`, as Code’s does. A missing folder is refused with its expanded path.

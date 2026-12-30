@@ -41,7 +41,7 @@ import { NewChatIcon, NewProjectIcon, PlusIcon } from "./icons.js";
 import { LookedContext, useLooked } from "./looked.js";
 import { useNewChat } from "./newChat.js";
 import { isShown, ProjectGroup } from "./ProjectGroup.js";
-import { placed, type Shown, WHAT_A_PROJECT_IS } from "./ProjectsWindow.js";
+import { type Shown, WHAT_A_PROJECT_IS } from "./ProjectsWindow.js";
 import { SectionGroup } from "./SectionGroup.js";
 import type { views } from "./views.js";
 
@@ -260,8 +260,7 @@ function ProjectsBlock({
   // Drawn no more (its computer read anew), it asks nothing: going away is
   // heard by the sidebar before this.
   useEffect(() => () => tell(false), []);
-  const on = placed(shown, store);
-  const looked = useLooked(live.agents, (on.chat ?? on.main)?.key);
+  const looked = useLooked(live.agents);
   const needle = query.trim().toLocaleLowerCase();
   // What was said that holds the search, as the search answers.
   const words = query.trim();

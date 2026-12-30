@@ -206,6 +206,9 @@
   min-height: calc(5lh + 14px);
   font-size: var(--matter-size-body);
 }
+[data-hand] :scope .projects-dialog .projects-written {
+  font-size: var(--matter-size-body);
+}
 [data-hand] :scope .projects-folder-pick {
   height: var(--matter-row);
   font-size: var(--matter-size-small);

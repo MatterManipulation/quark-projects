@@ -360,11 +360,13 @@ export function Rail({
   unfolded: boolean;
   toggle(): void;
 }) {
+  const hand = useInHand();
   if (chats.length === 0) return null;
   const { live, shown } = acts;
   const rail = railOf(chats);
-  // The row the person is on stays in sight, however they got there.
-  const held = rail.archived.some((row) => row.chat.id === shown.chat);
+  // At the desk the row the person is on stays in sight, however they got
+  // there. In the hand the list is a page of its own, with no such row.
+  const held = !hand && rail.archived.some((row) => row.chat.id === shown.chat);
   const archiveOpen = unfolded || held;
   const item = (place: Place) => (row: ChatRow) => (
     <ChatItem key={row.chat.id} row={row} place={place} acts={acts} project={name} />
