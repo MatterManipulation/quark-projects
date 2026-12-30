@@ -11,6 +11,7 @@ import {
   TextAreaField,
   TextField,
   useInHand,
+  useSidebar,
 } from "@matter/ui";
 import * as Schema from "effect/Schema";
 import { useId, useState } from "react";
@@ -170,8 +171,19 @@ export function NewProjectDialog({
   const mainName = engines.find((each) => each.id === engine)?.name;
   const ready =
     shownName.trim() !== "" && engines.length > 0 && folder !== "" && refused === undefined;
+  const { picked } = useSidebar();
+  const hand = useInHand();
+  const changed =
+    folder !== "" ||
+    engine !== DEFAULT_AGENT ||
+    [shownName, section, instructions].some((each) => each.trim() !== "");
   return (
-    <ModalBackdrop onClose={onClose} label="Close New project" dismissible={!create.busy}>
+    <ModalBackdrop
+      onClose={onClose}
+      label="Close New project"
+      // In the hand what the person wrote holds it open: Cancel puts it away.
+      dismissible={!create.busy && !(hand && changed)}
+    >
       <ModalPanel
         as="form"
         width="medium"
@@ -195,6 +207,7 @@ export function NewProjectDialog({
             })
             .then((created) => {
               if (!created.ok) return;
+              if (hand) picked();
               onCreated(created.value.id);
               onClose();
             });

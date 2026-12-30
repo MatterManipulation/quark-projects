@@ -6,6 +6,7 @@
 - On a phone a chat has one title, its own. Its **…**, or holding its row, pins, renames or archives it, and **…** deletes it; a project's works the same way.
 - On a phone the panel's button opens the project's own page: its chats, then its files, links and gluons, with **Instructions** (to read, links and all, or **Edit**) and **Copy folder path** in its **…** and **New chat** in the bar.
 - On a phone a chat that finishes while you are at the list, or on its project's own page, is marked there until you open it. Deleting the chat or project you are in goes back to the list.
+- On a phone a project you make opens at once, Back keeps a **New project** form you have begun, and a computer without projects is listed so you can make its first. Turning a tablet keeps the instructions you are writing. A conversation behind another window stays marked until you see it.
 - With Projects on more than one computer, the **+** at a computer's name makes a project there. A computer that can't be reached keeps its projects listed, dimmed. With one computer nothing changes.
 - **New project** offers Antigravity, which can't start a new chat from an earlier point. A chat whose agent refused its tools says **Tools refused · Choose another agent**.
 - A project’s folder accepts `~/…`, as Code’s does. A missing folder is refused with its expanded path.

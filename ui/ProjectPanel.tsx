@@ -37,7 +37,7 @@ import { useInTurn } from "./inTurn.js";
 import { ProjectHome } from "./ProjectHome.js";
 import { ProjectItems } from "./ProjectItems.js";
 import type { Shown } from "./ProjectsWindow.js";
-import type { ProblemWords } from "./parts.js";
+import { copyPath, type ProblemWords } from "./parts.js";
 import type { views } from "./views.js";
 
 export function ProjectPanel({
@@ -50,22 +50,39 @@ export function ProjectPanel({
   /** What the window shows, among the project's chats in the hand. */
   shown: Shown;
 }) {
-  if (useInHand()) return <ProjectHome project={project} client={client} shown={shown} />;
+  const hand = useInHand();
+  // Held over both, so what is being written stays as the page widens or narrows.
+  const [writing, setWriting] = useState(false);
+  const write = () => setWriting(true);
   return (
-    <aside className="projects-panel" aria-label="Project">
-      <Folder project={project} client={client} />
-      <Instructions project={project} client={client} />
-      <ProjectItems project={project} client={client} />
-      <Gluons project={project} />
-    </aside>
+    <>
+      {hand ? (
+        <ProjectHome project={project} client={client} shown={shown} write={write} />
+      ) : (
+        <aside className="projects-panel" aria-label="Project">
+          <Folder project={project} client={client} />
+          <Instructions project={project} client={client} write={write} />
+          <ProjectItems project={project} client={client} />
+          <Gluons project={project} />
+        </aside>
+      )}
+      {writing && <InstructionsDialog project={project} close={() => setWriting(false)} />}
+    </>
   );
 }
 
 /** The person's rules for the project: read as they wrote them, written in a
  * dialog with room. */
-function Instructions({ project, client }: { project: Project; client: QuarkClient }) {
+function Instructions({
+  project,
+  client,
+  write,
+}: {
+  project: Project;
+  client: QuarkClient;
+  write(): void;
+}) {
   const heading = useId();
-  const [writing, setWriting] = useState(false);
   const verb = project.instructions ? "Edit" : "Write";
   return (
     <section className="projects-block" aria-labelledby={heading}>
@@ -80,12 +97,11 @@ function Instructions({ project, client }: { project: Project; client: QuarkClie
         type="button"
         className="projects-add"
         aria-label={`${verb} instructions`}
-        onClick={() => setWriting(true)}
+        onClick={write}
       >
         {project.instructions ? <PencilIcon /> : <PlusIcon />}
         {verb}
       </button>
-      {writing && <InstructionsDialog project={project} close={() => setWriting(false)} />}
     </section>
   );
 }
@@ -104,7 +120,7 @@ function Folder({ project, client }: { project: Project; client: QuarkClient }) 
       (error: unknown) => setProblem(problemOf(error)),
     );
   const show = () => said(client.showInFolder(project.folder));
-  const copy = () => said(navigator.clipboard.writeText(project.folder));
+  const copy = () => said(copyPath(project.folder));
   const menu = useActionMenu();
   return (
     <section className="projects-block" aria-labelledby={heading}>
@@ -254,20 +270,20 @@ function Clamped({ text, client }: { text: string; client: QuarkClient }) {
 }
 
 /** The instructions in the hand: read whole, Edit writing them in the
- * dialog's place; with none yet, that dialog at once. */
+ * dialog's place. */
 export function InstructionsSheet({
   project,
   client,
   close,
+  write,
 }: {
   project: Project;
   client: QuarkClient;
   close(): void;
+  write(): void;
 }) {
   const heading = useId();
-  const [writing, setWriting] = useState(!project.instructions);
   const { words, unopened } = useWritten(project.instructions, client);
-  if (writing) return <InstructionsDialog project={project} close={close} />;
   return (
     <ModalBackdrop onClose={close} label="Close Instructions">
       <ModalPanel width="medium" aria-labelledby={heading} className="projects-dialog">
@@ -282,7 +298,13 @@ export function InstructionsSheet({
           <Button variant="ghost" onClick={close}>
             Close
           </Button>
-          <Button variant="primary" onClick={() => setWriting(true)}>
+          <Button
+            variant="primary"
+            onClick={() => {
+              close();
+              write();
+            }}
+          >
             Edit
           </Button>
         </div>

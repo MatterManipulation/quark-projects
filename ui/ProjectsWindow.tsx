@@ -107,7 +107,22 @@ export function ProjectsLayout({ client, place: { params }, children }: LayoutPr
   );
   if (!live.ready) return <ListState tone="loading">Starting…</ListState>;
   const { project } = placed(place, store);
-  const sidebar = <ProjectsSidebar shown={place} open={open} create={create} />;
+  const sidebar = (
+    <>
+      <ProjectsSidebar shown={place} open={open} create={create} />
+      {/* In the layout, so in the hand the project it makes comes over the list. */}
+      {creating && (
+        <NewProjectDialog
+          // Made on the window's computer, named while several are listed.
+          computer={everywhere.length > 1 ? computer?.name : undefined}
+          sections={store.sections}
+          client={client}
+          onClose={() => setCreatingOn(undefined)}
+          onCreated={(created) => show({ project: created })}
+        />
+      )}
+    </>
+  );
   return (
     <PageContext.Provider value={page}>
       <Looks>
@@ -131,16 +146,6 @@ export function ProjectsLayout({ client, place: { params }, children }: LayoutPr
           </SidebarLayout>
         )}
       </Looks>
-      {creating && (
-        <NewProjectDialog
-          // Made on the window's computer, named while several are listed.
-          computer={everywhere.length > 1 ? computer?.name : undefined}
-          sections={store.sections}
-          client={client}
-          onClose={() => setCreatingOn(undefined)}
-          onCreated={(created) => show({ project: created })}
-        />
-      )}
       <EditAsk store={store} editing={editing} close={() => setEditingOn(undefined)} />
     </PageContext.Provider>
   );
@@ -224,10 +229,11 @@ export function ProjectsPlace({ client }: PlaceProps<typeof views, "projects">) 
   const live = useLive(projectsService.live);
   const page = useContext(PageContext);
   const { chat, project, main } = placed(page?.place ?? {}, store);
-  // In the hand what it shows may be behind the list, or the project's own page.
-  const inSight = useWindowInSight();
-  const covered = useInHand() && !inSight;
-  useLooked(live.agents, covered ? undefined : (chat ?? main)?.key);
+  // What it shows may be behind another window, or in the hand behind the list
+  // or the project's own page. What takes a deleted one's place, the person
+  // hasn't gone to yet.
+  const inSight = useWindowInSight() && !page?.gone;
+  useLooked(live.agents, inSight ? (chat ?? main)?.key : undefined);
   // In the hand what is deleted under the person takes them to the list.
   const { showList } = useSidebar();
   const toList = useEffectEvent(showList);

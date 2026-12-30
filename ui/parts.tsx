@@ -10,6 +10,13 @@ import { PencilIcon, PinIcon } from "./icons.js";
 /** A failure as the window says it: its words, and what to do. */
 export type ProblemWords = NonNullable<ComponentProps<typeof ProblemNotice>["problem"]>;
 
+/** Copies a folder's path. A page without a secure context, as a phone's may
+ * be, has no clipboard: it says so as Matter's own copy of a path does. */
+export const copyPath = async (path: string) => {
+  if (!navigator.clipboard) throw new Error("Matter couldn't copy the path.");
+  await navigator.clipboard.writeText(path);
+};
+
 /** What deleting does, in the window's dialog: each row a line, as its label and value read on. */
 export const GoesLines = ({ rows }: { rows: readonly GoesRow[] }) =>
   rows.map(({ label, value }) => (

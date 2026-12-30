@@ -4,7 +4,7 @@
 // a row of another computer's opens and acts there; with one computer
 // nothing is named.
 
-import { testClient, testPeers, testWindowPort } from "@matter/testing";
+import { testClient, testFrame, testPeers, testWindowPort } from "@matter/testing";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
@@ -71,6 +71,7 @@ const computer = (name: string, kept: Store) => {
 let root: Root | undefined;
 let host: HTMLElement | undefined;
 afterEach(() => {
+  page.hand = false;
   act(() => root?.unmount());
   host?.remove();
   root = undefined;
@@ -607,17 +608,48 @@ test("a computer away before its live state was read has the kit's line alone, w
   expect(blocksOf("tower").map((part) => part.textContent)).toEqual(["Can't reach tower now."]);
 });
 
-test("in the hand a computer with no project isn't listed, and the one left needs no name", async () => {
+/** The sidebar in the hand over `computers`, and what its bar leads with. */
+const inHand = async (computers: Parameters<typeof testPeers>[0]) => {
   page.hand = true;
-  try {
-    const none = { ...store, projects: [], conversations: [] };
-    const win = testPeers([computer("studio", store), computer("tower", none)]).window(
-      <ProjectsSidebar shown={{}} open={undefined} create={() => {}} />,
-    );
-    await draw(win.element);
-    expect(document.body.textContent).toContain("Apartment");
-    expect(document.body.textContent).not.toMatch(/studio|tower/);
-  } finally {
-    page.hand = false;
-  }
+  const phone = testFrame({ hand: true });
+  const win = testPeers(computers, { views }).window(
+    <ProjectsSidebar shown={{}} open={undefined} create={() => {}} />,
+    { at: { view: "projects", params: {} } },
+  );
+  await draw(phone.wrap(win.element));
+  return { win, lead: () => phone.actions().dock };
+};
+const none: Store = { ...store, projects: [], conversations: [] };
+const WHAT = "A project is a folder";
+
+test("in the hand another computer with no project is listed for its New project, and the window's own isn't: the bar has its", async () => {
+  const { win } = await inHand([computer("studio", store), computer("tower", none)]);
+  expect(named()).toEqual(["studio", "tower"]);
+  await press("New project on tower");
+  expect(win.navigationRequests).toEqual([
+    { on: "tower", how: "navigate", view: "projects", params: { new: true } },
+  ]);
+  act(() => root?.unmount());
+  root = undefined;
+  await inHand([computer("studio", none), computer("tower", towers)]);
+  expect(named()).toEqual(["tower"]);
+});
+
+test("in the hand the list says what a project is, New project its next step, only once every computer has answered that it has none", async () => {
+  const waiting = await inHand([
+    computer("studio", none),
+    { ...computer("tower", towers), reached: false },
+  ]);
+  expect(document.body.textContent).not.toContain(WHAT);
+  expect(waiting.lead()).toMatchObject({ label: "New project", quiet: true });
+  act(() => root?.unmount());
+  root = undefined;
+  const answered = await inHand([computer("studio", none), computer("tower", none)]);
+  expect(document.body.textContent).toContain(WHAT);
+  expect(answered.lead()?.quiet).toBeUndefined();
+});
+
+test("at the desk the sidebar never says what a project is", async () => {
+  await sidebarOver([{ ...computer("studio", store), reached: false }]);
+  expect(document.querySelector("nav")?.textContent).not.toContain(WHAT);
 });

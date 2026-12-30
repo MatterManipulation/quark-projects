@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // In the hand a window is its list, the page over it and the project's own page over that.
+import type { QuarkClient } from "@matter/sdk/window";
 import { expect, test, vi } from "vitest";
 import {
   all,
@@ -25,6 +26,7 @@ import {
   store,
   texts,
   type,
+  widen,
 } from "./window-harness.js";
 
 const seeds = {
@@ -212,4 +214,80 @@ test("a chat or a project deleted from its page leaves the list showing", async 
     { store: { ...without, projects: without.projects.filter(({ id }) => id !== "p2") } },
   );
   expect(pageShown()).toBe("list");
+});
+
+test("instructions being written stay when the page widens, as a tablet turned", async () => {
+  inTheHand();
+  await draw({ project: "p1" }, { store: seeds });
+  await click(button("Instructions…", more(1)));
+  await click(button("Edit", one("dialog")));
+  const field = () => one<HTMLTextAreaElement>("textbox", "Instructions", one("dialog"));
+  await type(field(), "Ask before signing.");
+  await widen();
+  expect(field().value).toBe("Ask before signing.");
+  await click(button("Save", one("dialog")));
+  expect(requested).toEqual([
+    ["setInstructions", { project: "p1", instructions: "Ask before signing." }],
+  ]);
+});
+
+test("a chat deleted from its page leaves its project's main conversation marked as it was", async () => {
+  vi.setSystemTime(NOW);
+  inTheHand();
+  const mainFinished = (since: number) => ({
+    ...live,
+    agents: {
+      mp2: { status: { ...atRest, since, ended: { outcome: "completed" as const } } },
+    },
+  });
+  await draw({ project: "p2" }, { store: seeds, value: mainFinished(NOW - 60_000) });
+  await click(button("Seed list 3m", sidebar()));
+  const value = mainFinished(NOW);
+  await draw({ project: "p2" }, { store: seeds, value });
+  const marked = () => all("img", "Finished", sidebar()).length;
+  expect(marked()).toBe(1);
+  const without = { ...seeds, conversations: seeds.conversations.filter(({ id }) => id !== "h2") };
+  await draw({ project: "p2" }, { store: without, value });
+  expect(pageShown()).toBe("list");
+  expect(marked()).toBe(1);
+});
+
+/** Picks a folder in the New project form. */
+const client = { pickDirectory: async () => "/work/boat" } as unknown as QuarkClient;
+const pickFolder = () => click(button("Choose the folder its agents work in", one("dialog")));
+
+test("a project made while searching opens, over the list", async () => {
+  inTheHand();
+  await draw({ project: "p1" }, { store: seeds, client });
+  await type(one<HTMLInputElement>("searchbox", "Find", sidebar()), "boat");
+  await click(button("New project", region("Bar Projects")));
+  await pickFolder();
+  expect(pageShown()).toBe("list");
+  await click(button("Create", one("dialog")));
+  expect(all("dialog")).toEqual([]);
+  expect(pageShown()).toBe("item");
+});
+
+test("Back leaves a New project form with something in it, and puts an empty one away", async () => {
+  inTheHand();
+  await draw({ project: "p1" }, { store: seeds, client });
+  const open = () => click(button("New project", region("Bar Projects")));
+  await open();
+  await back();
+  expect(all("dialog")).toEqual([]);
+  await open();
+  const words = () => one<HTMLTextAreaElement>("textbox", "Instructions", one("dialog"));
+  await type(words(), "Ask before signing.");
+  await back();
+  expect(words().value).toBe("Ask before signing.");
+  await click(button("Cancel", one("dialog")));
+  expect(all("dialog")).toEqual([]);
+});
+
+test("where the page has no clipboard, Copy folder path says it couldn't", async () => {
+  inTheHand();
+  await draw({ project: "p1" }, { store: seeds });
+  expect(navigator.clipboard).toBeUndefined();
+  await click(button("Copy folder path", more(1)));
+  expect(home("Apartment").textContent).toContain("Matter couldn't copy the path.");
 });

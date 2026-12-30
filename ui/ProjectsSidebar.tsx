@@ -89,8 +89,13 @@ export const ProjectsSidebar = memo(function ProjectsSidebar({
     setCarried((was) => (now ? { ...now, on } : was?.on === on ? undefined : was));
   const closed = useClosedAsks(everywhere.filter((each) => each.own || !isAway(each)));
   const hand = useInHand();
-  // In the hand a computer with nothing in it isn't listed.
-  const listed = hand ? everywhere.filter(({ read }) => !holdsNone(read)) : everywhere;
+  // In the hand a computer with nothing in it is listed only for its New
+  // project: the window's own has the bar's, one away none.
+  const listed = hand
+    ? everywhere.filter((each) => !holdsNone(each) || !(each.own || isAway(each)))
+    : everywhere;
+  // There is no project anywhere, as every computer answered.
+  const none = hand && !unreached.length && everywhere.every(holdsNone);
   return (
     <nav className="projects-sidebar" aria-label="Projects">
       {hand ? (
@@ -98,7 +103,7 @@ export const ProjectsSidebar = memo(function ProjectsSidebar({
           query={query}
           setQuery={setQuery}
           create={here ? create : undefined}
-          first={!listed.length}
+          first={none}
         />
       ) : (
         <FindRow
@@ -113,7 +118,7 @@ export const ProjectsSidebar = memo(function ProjectsSidebar({
           {carried && !carried.named && <NoSection carried={carried} />}
         </FindRow>
       )}
-      {!listed.length && <p className="projects-none">{WHAT_A_PROJECT_IS}</p>}
+      {none && <p className="projects-none">{WHAT_A_PROJECT_IS}</p>}
       {newChat.from === "head" && newChat.problem && (
         <ProblemNotice className="projects-sidebar-problem" problem={newChat.problem} />
       )}
@@ -484,7 +489,7 @@ function ListBar({
 const useAwayWords = () => `once ${useComputer()?.name ?? "this window's computer"} is back`;
 
 /** A computer's projects, read, are none. */
-const holdsNone = (read: Everywhere<Store>["read"]) =>
+const holdsNone = ({ read }: Everywhere<Store>) =>
   read.state === "ready" && read.value.projects.length === 0;
 
 /** Where a dragged project goes to be in no section: over a line above the

@@ -109,12 +109,20 @@ vi.mock("@matter/ui", async (importActual) => {
   };
 });
 export const conversation = hoisted;
-/** The phone's page the window is drawn on, once `inTheHand`. */
+/** Matter's frame the window is drawn in, once `inTheHand` or `framed`. */
 let phone: ReturnType<typeof testFrame> | undefined;
 /** The page is in the hand from the next draw on, until the test ends. */
 export const inTheHand = () => {
   phone = testFrame({ hand: true });
 };
+/** The window is in Matter's frame at the desk from the next draw on, until the test ends. */
+export const framed = () => {
+  phone = testFrame();
+};
+/** Whether the framed window is in sight, or behind another. */
+export const inSight = (is: boolean) => act(async () => phone?.setInSight(is));
+/** The page is wide now, as a tablet turned: no longer in the hand. */
+export const widen = () => act(async () => phone?.setCompact(false));
 /** The phone's Back. */
 export const back = () => act(async () => void phone?.back());
 /** The page that shows in the hand, the only one in reach. */

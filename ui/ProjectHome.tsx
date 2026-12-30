@@ -17,17 +17,20 @@ import { isShown, Rail, useRailActs } from "./ProjectGroup.js";
 import { ProjectItems } from "./ProjectItems.js";
 import { Gluons, InstructionsSheet } from "./ProjectPanel.js";
 import type { Shown } from "./ProjectsWindow.js";
-import type { ProblemWords } from "./parts.js";
+import { copyPath, type ProblemWords } from "./parts.js";
 import type { views } from "./views.js";
 
 export function ProjectHome({
   project,
   shown,
   client,
+  write,
 }: {
   project: Project;
   shown: Shown;
   client: QuarkClient;
+  /** Opens the instructions to be written. */
+  write(): void;
 }) {
   const store = useLive(projectsService.state);
   const live = useLive(projectsService.live);
@@ -47,7 +50,7 @@ export function ProjectHome({
   const looked = useLooked(live.agents);
   const [uncopied, setUncopied] = useState<ProblemWords>();
   const copy = () =>
-    void navigator.clipboard.writeText(project.folder).then(
+    void copyPath(project.folder).then(
       () => setUncopied(undefined),
       (error: unknown) => setUncopied(problemOf(error)),
     );
@@ -57,7 +60,12 @@ export function ProjectHome({
       <WindowActions
         more={[
           [
-            { label: "Instructions…", icon: "read", onSelect: () => setReading(true) },
+            {
+              label: "Instructions…",
+              icon: "read",
+              // With none yet there is nothing to read first.
+              onSelect: () => (project.instructions ? setReading(true) : write()),
+            },
             { label: "Copy folder path", icon: "copy", detail: project.folder, onSelect: copy },
           ],
         ]}
@@ -96,7 +104,12 @@ export function ProjectHome({
         }}
       />
       {reading && (
-        <InstructionsSheet project={project} client={client} close={() => setReading(false)} />
+        <InstructionsSheet
+          project={project}
+          client={client}
+          close={() => setReading(false)}
+          write={write}
+        />
       )}
     </div>
   );
