@@ -2,13 +2,12 @@ import { useCall } from "@matter/sdk/window";
 import {
   ActionMenu,
   Button,
-  type MenuAction,
-  type MenuEntry,
   type MenuGroups,
   ProblemNotice,
   relativeTime,
   Tooltip,
   useActionMenu,
+  useInHand,
   useNow,
   useRename,
 } from "@matter/ui";
@@ -26,13 +25,14 @@ import {
 } from "../src/states.js";
 import { AgentMark } from "./AgentMark.js";
 import { AwayContext } from "./away.js";
-import { NewSectionDialog } from "./dialogs.js";
 import { type Dragged, PROJECT_DRAG } from "./dragging.js";
-import { ChevronIcon, MoreIcon, PinIcon, PlusIcon } from "./icons.js";
+import { ChevronIcon, MoreIcon, PlusIcon } from "./icons.js";
 import { useInTurn } from "./inTurn.js";
+import { Line } from "./Line.js";
 import { LookedContext } from "./looked.js";
+import { chatGroups, renameEntries, useProjectMenu, useSigns } from "./menus.js";
 import type { Shown } from "./ProjectsWindow.js";
-import { Named, type Renaming } from "./parts.js";
+import { Named, Pinned, type Renaming } from "./parts.js";
 import { RowGlance, StandingDot } from "./standing.js";
 
 /** Whether `row` is what the window shows. */
@@ -81,38 +81,27 @@ export function ProjectGroup({
   startDrag(dragged: Dragged): void;
   endDrag(): void;
 }) {
-  const move = useCall(projectsService.moveProject);
-  const editing = useCall(projectsService.editProject);
-  const naming = useCall(projectsService.nameProject, { latest: true });
   const row = useRef<HTMLButtonElement>(null);
   const main = conversations.find((each) => each.id === project.conversation);
-  const renaming = useRename({
-    name: project.name,
-    label: "Project name",
-    className: "projects-rename",
+  const menu = useProjectMenu({
+    project,
+    main,
+    sections,
+    siblings,
+    edit,
+    remove,
     focusBack: row,
-    // Its main agent's name and its section stay as they are now.
-    rename: (name) => {
-      if (main)
-        void editing.run({
-          project: project.id,
-          name,
-          mainName: main.name,
-          section: sections.find((each) => each.id === project.section)?.name ?? null,
-        });
-    },
-    nameByAgent: () => naming.run({ project: project.id }),
   });
+  // In the hand every project shows its chats: the list is the way to each.
+  const hand = useInHand();
+  const hung = open || hand;
   // Kept while the person is in another project: the rail is as they left it.
   const [unfolded, setUnfolded] = useState(false);
   const chats = conversations.filter((each): each is Chat => each.kind === "chat");
   const { problems, ...acts } = useRailActs({ chats, live, shown, show });
   const looked = useContext(LookedContext);
   // Projects makes a project with its main conversation: without one, there is no row to draw.
-  const [namingSection, setNamingSection] = useState(false);
   if (!main) return null;
-  const moveTo = (section: string | null, before: string | null) =>
-    void move.run({ project: project.id, section, before });
   return (
     <section
       className="projects-group"
@@ -122,11 +111,11 @@ export function ProjectGroup({
     >
       <ProjectRow
         row={row}
-        renaming={renaming}
+        renaming={menu.renaming}
         project={project}
-        mainKey={main.key}
+        main={main}
         glance={
-          open
+          hung
             ? conversationGlance(main, live.agents[main.key], looked[main.key])
             : glanceOf(
                 conversations.map((each) =>
@@ -139,43 +128,16 @@ export function ProjectGroup({
         open={open}
         show={show}
         drag={{
-          start: () => startDrag({ id: project.id, section: project.section, moveTo }),
+          start: () => startDrag({ id: project.id, section: project.section, moveTo: menu.moveTo }),
           end: endDrag,
         }}
         startChat={startChat}
         starting={starting}
-        moving={move.busy}
-        groups={[
-          [{ ...renaming.entries[0], label: "Rename project…" }, renaming.entries[1]],
-          ...projectGroups({
-            project,
-            sections,
-            siblings,
-            edit,
-            remove,
-            moveTo,
-            newSection: () => setNamingSection(true),
-          }),
-        ]}
+        moving={menu.moving}
+        groups={menu.groups}
       />
-      {namingSection && (
-        <NewSectionDialog
-          close={() => {
-            setNamingSection(false);
-          }}
-          submit={(name) => moveTo(name, null)}
-        />
-      )}
-      {move.problem && (
-        <ProblemNotice className="projects-sidebar-problem" problem={move.problem} />
-      )}
-      {(editing.problem ?? renaming.problem) && (
-        <ProblemNotice
-          className="projects-sidebar-problem"
-          problem={editing.problem ?? renaming.problem}
-        />
-      )}
-      {open && (
+      {menu.below}
+      {hung && (
         <Rail
           name={project.name}
           chats={chats}
@@ -184,7 +146,7 @@ export function ProjectGroup({
           toggle={() => setUnfolded(!unfolded)}
         />
       )}
-      {open && problems}
+      {hung && problems}
     </section>
   );
 }
@@ -194,7 +156,7 @@ function ProjectRow({
   row,
   renaming,
   project,
-  mainKey,
+  main,
   glance,
   now,
   current,
@@ -207,7 +169,7 @@ function ProjectRow({
   groups,
 }: {
   project: Project;
-  mainKey: string;
+  main: Conversation;
   glance: Glance;
   now: number;
   /** It is what the window shows. */
@@ -226,6 +188,43 @@ function ProjectRow({
 }) {
   const away = useContext(AwayContext);
   const menu = useActionMenu({ disabled: moving || renaming.editing || away });
+  const hand = useInHand();
+  if (hand)
+    return (
+      <div
+        {...menu.target}
+        data-menu={menu.open || undefined}
+        className="projects-line-hold"
+        data-project-line=""
+      >
+        {renaming.field ?? (
+          <Line
+            ref={row}
+            mark={<AgentMark agentKey={main.key} />}
+            title={<Named renaming={renaming}>{project.name}</Named>}
+            who={main.name}
+            glance={glance}
+            current={current}
+            onClick={() => show({ project: project.id })}
+          />
+        )}
+        {!away && (
+          <Button
+            icon={<PlusIcon />}
+            aria-label={`New chat in ${project.name}`}
+            disabled={starting}
+            onClick={() => startChat(project.id)}
+          />
+        )}
+        <ActionMenu
+          menu={menu}
+          label={`Options for ${project.name}`}
+          name={project.name}
+          detail={main.name}
+          groups={groups}
+        />
+      </div>
+    );
   return (
     <div {...menu.target} data-menu={menu.open || undefined} className="projects-project">
       {renaming.field ?? (
@@ -245,7 +244,7 @@ function ProjectRow({
           }}
           onDragEnd={drag.end}
         >
-          <AgentMark agentKey={mainKey} />
+          <AgentMark agentKey={main.key} />
           <Named renaming={renaming}>{project.name}</Named>
           <RowGlance glance={glance} now={now} quiet={null} />
         </button>
@@ -281,54 +280,6 @@ function ProjectRow({
   );
 }
 
-/** What a project's menu offers: its form, a step up or down its group where
- * there is one, and the other groups to move to. */
-function projectGroups({
-  project,
-  sections,
-  siblings,
-  edit,
-  remove,
-  moveTo,
-  newSection,
-}: {
-  project: Project;
-  sections: readonly Section[];
-  siblings: readonly string[];
-  edit(project: string): void;
-  remove(project: string): void;
-  moveTo(section: string | null, before: string | null): void;
-  newSection(): void;
-}): readonly (readonly MenuEntry[])[] {
-  const ownSection = sections.find((each) => each.id === project.section)?.name ?? null;
-  const at = siblings.indexOf(project.id);
-  const destinations: MenuAction[] = sections
-    .filter((section) => section.id !== project.section)
-    .map((section) => ({
-      label: section.name,
-      onSelect: () => moveTo(section.name, null),
-    }));
-  const sectionActions: MenuAction[] = [
-    { label: "New section…", onSelect: newSection },
-    ...(project.section === null
-      ? []
-      : [{ label: "Remove from section", onSelect: () => moveTo(null, null) }]),
-  ];
-  return [
-    [{ label: "Edit project…", onSelect: () => edit(project.id) }],
-    [
-      ...(at > 0
-        ? [{ label: "Move up", onSelect: () => moveTo(ownSection, siblings[at - 1] ?? null) }]
-        : []),
-      ...(at < siblings.length - 1
-        ? [{ label: "Move down", onSelect: () => moveTo(ownSection, siblings[at + 2] ?? null) }]
-        : []),
-      { kind: "submenu", label: "Move to section", groups: [destinations, sectionActions] },
-    ],
-    [{ label: "Delete project…", danger: true, onSelect: () => remove(project.id) }],
-  ];
-}
-
 /** What the rows of a rail act with, from the project that hangs it. */
 interface RailActs {
   live: LiveState;
@@ -343,7 +294,7 @@ interface RailActs {
 
 /** What a project's rail acts with, held by the project while the person is
  * elsewhere, so a run they started goes on; and why the last of each failed. */
-function useRailActs({
+export function useRailActs({
   chats,
   live,
   shown,
@@ -395,7 +346,7 @@ function useFollowMoved(rows: readonly { id: string; kept?: Kept | undefined }[]
   return { nest, foldLine, setMoved };
 }
 
-function Rail({
+export function Rail({
   name,
   chats,
   acts,
@@ -416,7 +367,7 @@ function Rail({
   const held = rail.archived.some((row) => row.chat.id === shown.chat);
   const archiveOpen = unfolded || held;
   const item = (place: Place) => (row: ChatRow) => (
-    <ChatItem key={row.chat.id} row={row} place={place} acts={acts} />
+    <ChatItem key={row.chat.id} row={row} place={place} acts={acts} project={name} />
   );
   return (
     <ul ref={acts.nest} className="projects-nest" aria-label={`Chats of ${name}`}>
@@ -484,7 +435,18 @@ function ArchivedLine({
   );
 }
 
-function ChatItem({ row: { chat }, place, acts }: { row: ChatRow; place: Place; acts: RailActs }) {
+function ChatItem({
+  row: { chat },
+  place,
+  acts,
+  project,
+}: {
+  row: ChatRow;
+  place: Place;
+  acts: RailActs;
+  /** Its project's name. */
+  project: string;
+}) {
   const agent = acts.live.agents[chat.key];
   const glance = conversationGlance(chat, agent, useContext(LookedContext)[chat.key]);
   const rename = useCall(projectsService.renameChat);
@@ -500,6 +462,41 @@ function ChatItem({ row: { chat }, place, acts }: { row: ChatRow; place: Place; 
   });
   const away = useContext(AwayContext);
   const menu = useActionMenu({ disabled: renaming.editing || away });
+  const hand = useInHand();
+  const label = `Options for chat ${chat.name}, started ${STARTED.format(chat.at)}`;
+  const groups = useSigns()(
+    chatGroups({
+      renaming: renameEntries(renaming, "chat"),
+      kept: chat.kept,
+      archive: place === "rail" && archivable(agent),
+      keep: acts.keep({ kind: "chat", id: chat.id }),
+    }),
+  );
+  const problem = rename.problem ?? renaming.problem;
+  const failed = problem && (
+    <ProblemNotice className="projects-sidebar-problem" problem={problem} />
+  );
+  if (hand)
+    return (
+      <li data-row={chat.id}>
+        <div {...menu.target} data-menu={menu.open || undefined} className="projects-line-hold">
+          {renaming.field ?? (
+            <Line
+              ref={row}
+              title={<Named renaming={renaming}>{chat.name}</Named>}
+              pinned={chat.kept?.as === "pinned"}
+              glance={glance}
+              at={agent?.answer?.at ?? chat.at}
+              now={acts.now}
+              current={isShown(acts.shown, { chat: chat.id })}
+              onClick={() => acts.show({ chat: chat.id })}
+            />
+          )}
+          <ActionMenu menu={menu} label={label} name={chat.name} detail={project} groups={groups} />
+        </div>
+        {failed}
+      </li>
+    );
   return (
     <li data-row={chat.id}>
       <div className="projects-row-line">
@@ -531,30 +528,16 @@ function ChatItem({ row: { chat }, place, acts }: { row: ChatRow; place: Place; 
                     size="sm"
                     icon={<MoreIcon />}
                     active={menu.open}
-                    aria-label={`Options for chat ${chat.name}, started ${STARTED.format(chat.at)}`}
+                    aria-label={label}
                   />
                 </Tooltip>
               </div>
-              <ActionMenu
-                menu={menu}
-                label={`Options for chat ${chat.name}, started ${STARTED.format(chat.at)}`}
-                groups={chatGroups({
-                  renaming: renaming.entries,
-                  kept: chat.kept,
-                  archive: place === "rail" && archivable(agent),
-                  keep: acts.keep({ kind: "chat", id: chat.id }),
-                })}
-              />
+              <ActionMenu menu={menu} label={label} groups={groups} />
             </>
           )}
         </div>
       </div>
-      {(rename.problem ?? renaming.problem) && (
-        <ProblemNotice
-          className="projects-sidebar-problem"
-          problem={rename.problem ?? renaming.problem}
-        />
-      )}
+      {failed}
     </li>
   );
 }
@@ -575,33 +558,3 @@ const STARTED = new Intl.DateTimeFormat(undefined, {
   hour: "numeric",
   minute: "2-digit",
 });
-
-function chatGroups({
-  renaming,
-  kept,
-  archive,
-  keep,
-}: {
-  renaming: readonly MenuAction[];
-  kept: Kept | undefined;
-  archive: boolean;
-  keep(as: KeptAs | null): void;
-}): MenuGroups {
-  return [
-    kept?.as === "archived"
-      ? [{ label: "Unarchive", onSelect: () => keep(null) }]
-      : [
-          kept?.as === "pinned"
-            ? { label: "Unpin", onSelect: () => keep(null) }
-            : { label: "Pin", onSelect: () => keep("pinned") },
-        ],
-    renaming.map((entry, at) => (at === 0 ? { ...entry, label: "Rename chat…" } : entry)),
-    archive ? [{ label: "Archive", onSelect: () => keep("archived") }] : [],
-  ];
-}
-/** Said of a pinned row, quietly, beside its title. */
-const Pinned = () => (
-  <span className="projects-row-pin" role="img" aria-label="Pinned">
-    <PinIcon />
-  </span>
-);

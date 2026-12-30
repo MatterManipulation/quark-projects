@@ -15,6 +15,7 @@ import {
   TextAreaField,
   Tooltip,
   useActionMenu,
+  useInHand,
 } from "@matter/ui";
 import * as Schema from "effect/Schema";
 import { type ReactNode, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -25,11 +26,23 @@ import { INSTRUCTIONS_CHARS, instructionsSchema, type Project } from "../src/mod
 import { projectsService } from "../src/service.js";
 import { FolderIcon, MoreIcon, PencilIcon, PlusIcon } from "./icons.js";
 import { useInTurn } from "./inTurn.js";
+import { ProjectHome } from "./ProjectHome.js";
 import { ProjectItems } from "./ProjectItems.js";
+import type { Shown } from "./ProjectsWindow.js";
 import type { ProblemWords } from "./parts.js";
 import type { views } from "./views.js";
 
-export function ProjectPanel({ project, client }: { project: Project; client: QuarkClient }) {
+export function ProjectPanel({
+  project,
+  client,
+  shown,
+}: {
+  project: Project;
+  client: QuarkClient;
+  /** What the window shows, among the project's chats in the hand. */
+  shown: Shown;
+}) {
+  if (useInHand()) return <ProjectHome project={project} client={client} shown={shown} />;
   return (
     <aside className="projects-panel" aria-label="Project">
       <Folder project={project} client={client} />
@@ -221,7 +234,7 @@ function Clamped({ text, client }: { text: string; client: QuarkClient }) {
 
 /** The instructions written with room: saved when the person says, which each
  * agent takes before its next turn. */
-function InstructionsDialog({ project, close }: { project: Project; close(): void }) {
+export function InstructionsDialog({ project, close }: { project: Project; close(): void }) {
   const heading = useId();
   // Until the person writes, as they stand now: what an agent or another
   // window changed meanwhile isn't theirs to undo.
@@ -297,7 +310,7 @@ function InstructionsDialog({ project, close }: { project: Project; close(): voi
 /** Live items of other quarks the project holds, in the person's order, as
  * Matter draws them: what the person changes shows at once, while it saves,
  * and the list saves whole, as a form does. */
-function Gluons({ project }: { project: Project }) {
+export function Gluons({ project }: { project: Project }) {
   // Each change saves in turn: a change while the last saves isn't dropped.
   const saving = useInTurn(useCall(projectsService.setGluons));
   // What the person changed last, shown until its save, the latest, settles.

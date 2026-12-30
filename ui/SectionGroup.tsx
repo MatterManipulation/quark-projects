@@ -8,6 +8,7 @@ import { projectsService } from "../src/service.js";
 import { needsYou, type Standing } from "../src/states.js";
 import { AwayContext } from "./away.js";
 import { MoreIcon } from "./icons.js";
+import { renameEntries, useSigns } from "./menus.js";
 import { Named } from "./parts.js";
 import { StandingDot } from "./standing.js";
 
@@ -48,6 +49,7 @@ export function SectionGroup({
   });
   const away = useContext(AwayContext);
   const menu = useActionMenu({ disabled: rename.busy || reorder.busy || renaming.editing || away });
+  const signs = useSigns();
   const move = (direction: "up" | "down") => () =>
     void reorder.run({ section: section.id, direction });
   return (
@@ -88,13 +90,18 @@ export function SectionGroup({
             <ActionMenu
               menu={menu}
               label={`Options for ${section.name}`}
-              groups={[
-                [{ ...renaming.entries[0], label: "Rename section…" }, renaming.entries[1]],
+              name={section.name}
+              groups={signs([
+                renameEntries(renaming, "section"),
                 [
-                  ...(first ? [] : [{ label: "Move up", onSelect: move("up") }]),
-                  ...(last ? [] : [{ label: "Move down", onSelect: move("down") }]),
+                  ...(first
+                    ? []
+                    : [{ label: "Move up", icon: "arrowUp" as const, onSelect: move("up") }]),
+                  ...(last
+                    ? []
+                    : [{ label: "Move down", icon: "arrowDown" as const, onSelect: move("down") }]),
                 ],
-              ]}
+              ])}
             />
           </>
         )}

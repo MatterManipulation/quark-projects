@@ -11,8 +11,8 @@ import {
   testPeers,
   testWindowPort,
 } from "@matter/testing";
-import type { AgentConversationProps, WindowLocation } from "@matter/ui";
-import { act, type JSX, Suspense, useEffect, useState } from "react";
+import type { AgentConversationProps, WindowActions, WindowDock, WindowLocation } from "@matter/ui";
+import { act, type ComponentProps, type JSX, Suspense, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, vi } from "vitest";
 import { ProjectsWriteFailed } from "../public/errors.js";
@@ -28,8 +28,9 @@ import { pageStarts, type Shown } from "../ui/ProjectsWindow.js";
 /** Matter draws an agent's conversation and tests it; Projects' part is what it
  * hands Matter, kept here by agent key, with the quark's own lines drawn. */
 const hoisted = vi.hoisted(
-  (): { handed: Map<string, AgentConversationProps>; picks: number[] } => ({
+  (): { handed: Map<string, AgentConversationProps>; picks: number[]; hand: boolean } => ({
     picks: [],
+    hand: false,
     handed: new Map(),
   }),
 );
@@ -50,27 +51,64 @@ export const engines: { offered: OfferedEngine[] } = {
     },
   ],
 };
-vi.mock("@matter/ui", async (importActual) => ({
-  ...(await importActual<typeof import("@matter/ui")>()),
-  // What the sidebar says it picked, which a drawer over the page puts itself away for.
-  useSidebar: () => ({
-    collapsed: false,
-    endPanelCollapsed: false,
-    picked: () => void hoisted.picks.push(Date.now()),
-  }),
-  AgentConversation: (props: AgentConversationProps) => {
-    // Projects keeps no messages: the one-agent form, always.
-    hoisted.handed.set(props.agent.key, props);
-    // The mark its answers are signed with, as Matter draws it.
-    return (
-      <section aria-label={`Conversation ${props.agent.key}`}>
-        {props.agent.mark}
-        {props.notices}
-      </section>
-    );
-  },
-}));
+vi.mock("@matter/ui", async (importActual) => {
+  const actual = await importActual<typeof import("@matter/ui")>();
+  return {
+    ...actual,
+    // What the sidebar says it picked, which a drawer over the page puts itself away for.
+    useSidebar: () => ({
+      collapsed: false,
+      endPanelCollapsed: false,
+      picked: () => void hoisted.picks.push(Date.now()),
+    }),
+    useInHand: () => hoisted.hand,
+    // In the hand, a page's bar and what its "…" holds, as Matter's frame draws them.
+    WindowDock: ({ label, children, lead }: ComponentProps<typeof WindowDock>) =>
+      hoisted.hand && (
+        <section aria-label={`Bar ${label}`}>
+          {children}
+          {lead && (
+            <button type="button" onClick={lead.onSelect}>
+              {lead.label}
+            </button>
+          )}
+        </section>
+      ),
+    WindowActions: (props: ComponentProps<typeof WindowActions>) => {
+      const { WindowActions } = actual;
+      if (!hoisted.hand) return <WindowActions {...props} />;
+      return (
+        <section aria-label="More">
+          {(props.more ?? []).flat().map((each) => (
+            <button
+              key={each.label}
+              type="button"
+              onClick={each.kind === "submenu" ? undefined : each.onSelect}
+            >
+              {each.label}
+            </button>
+          ))}
+        </section>
+      );
+    },
+    AgentConversation: (props: AgentConversationProps) => {
+      // Projects keeps no messages: the one-agent form, always.
+      hoisted.handed.set(props.agent.key, props);
+      // The mark its answers are signed with, as Matter draws it.
+      return (
+        <section aria-label={`Conversation ${props.agent.key}`}>
+          {props.agent.mark}
+          {props.notices}
+        </section>
+      );
+    },
+  };
+});
 export const conversation = hoisted;
+/** The page is in the hand from the next draw on, until the test ends. */
+export const inTheHand = () => {
+  hoisted.hand = true;
+};
 /** How many times the sidebar said it picked a place. */
 export const picks = () => hoisted.picks.length;
 export const handed = (key: string): AgentConversationProps => {
@@ -420,6 +458,7 @@ beforeEach(() => {
   root = createRoot(container);
   requested.length = 0;
   hoisted.picks.length = 0;
+  hoisted.hand = false;
   reads.length = 0;
   named = [];
   refusing.clear();

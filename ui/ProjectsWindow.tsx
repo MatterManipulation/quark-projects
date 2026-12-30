@@ -1,4 +1,4 @@
-import type { Navigate, PlaceProps, QuarkClient } from "@matter/sdk/window";
+import type { LayoutProps, Navigate, PlaceProps } from "@matter/sdk/window";
 import {
   useComputer,
   useEverywhere,
@@ -6,10 +6,18 @@ import {
   useNavigate,
   useWindowName,
 } from "@matter/sdk/window";
-import { ListState, SidebarLayout } from "@matter/ui";
-import { useCallback, useEffect, useEffectEvent, useState } from "react";
+import { ListState, SidebarLayout, useInHand } from "@matter/ui";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useState,
+} from "react";
 import type { Chat, Store } from "../src/model.js";
-import { type LiveState, projectsService } from "../src/service.js";
+import { projectsService } from "../src/service.js";
 import { EditAsk } from "./asks.js";
 import { ChatPage } from "./ChatPage.js";
 import { NewProjectDialog } from "./dialogs.js";
@@ -48,11 +56,25 @@ export function placed(shown: Shown, { projects, conversations }: Store) {
   return { chat, project, main };
 }
 
-export function windowName(shown: Shown, store: Store) {
-  return placed(shown, store).project?.name;
+/** What the window is called: its project, and in the hand, where its name is
+ * the page's only title, the chat it shows. */
+export function windowName(shown: Shown, store: Store, hand = false) {
+  const { chat, project } = placed(shown, store);
+  return (hand ? chat?.name : undefined) ?? project?.name;
 }
 
-export function ProjectsPlace({ client, params }: PlaceProps<typeof views, "projects">) {
+export const WHAT_A_PROJECT_IS =
+  "A project is a folder your agents work in, with a main agent you talk to.";
+
+/** What the layout tells the page in it: where the window is (`usePlace`), and its forms. */
+const PageContext = createContext<{
+  place: Shown;
+  edit(project: string): void;
+  create(): void;
+} | null>(null);
+
+/** The list, the page and the project's panel, which stay while the page changes. */
+export function ProjectsLayout({ client, place: { params }, children }: LayoutProps<typeof views>) {
   const navigate = useNavigate<typeof views>();
   const store = useLive(projectsService.state);
   const live = useLive(projectsService.live);
@@ -70,41 +92,37 @@ export function ProjectsPlace({ client, params }: PlaceProps<typeof views, "proj
   }
   const creating = creatingOn !== undefined;
   const editing = editingOn?.project;
-  const setCreating = (open: boolean) => setCreatingOn(open ? { on: at } : undefined);
-  const setEditing = (project: string | undefined) =>
-    setEditingOn(project === undefined ? undefined : { on: at, project });
+  const create = useCallback(() => setCreatingOn({ on: at }), [at]);
   const { place, open } = usePlace(params, store, navigate, at);
-  useWindowName(windowName(place, store));
-  useAskedForm(place, navigate, () => setCreating(true));
+  const hand = useInHand();
+  useWindowName(windowName(place, store, hand));
+  useAskedForm(place, navigate, create);
   const show = useCallback((shown: Shown) => navigate("projects", shown), [navigate]);
+  const page = useMemo(
+    () => ({ place, create, edit: (project: string) => setEditingOn({ on: at, project }) }),
+    [place, create, at],
+  );
   if (!live.ready) return <ListState tone="loading">Starting…</ListState>;
   const { project } = placed(place, store);
-  const sidebar = <ProjectsSidebar shown={place} open={open} create={() => setCreating(true)} />;
-  const page = (
-    <Page
-      place={place}
-      store={store}
-      live={live}
-      client={client}
-      edit={setEditing}
-      create={() => setCreating(true)}
-    />
-  );
+  const sidebar = <ProjectsSidebar shown={place} open={open} create={create} />;
   return (
-    <>
+    <PageContext.Provider value={page}>
       {project ? (
         <SidebarLayout
           width={256}
           sidebar={sidebar}
-          endPanel={<ProjectPanel key={project.id} project={project} client={client} />}
-          endPanelLabel="Project"
+          endPanel={
+            <ProjectPanel key={project.id} project={project} client={client} shown={place} />
+          }
+          // In the hand it is the project's own page, under its name.
+          endPanelLabel={hand ? project.name : "Project"}
           endPanelWidth={300}
         >
-          {page}
+          {children}
         </SidebarLayout>
       ) : (
         <SidebarLayout width={256} sidebar={sidebar}>
-          {page}
+          {children}
         </SidebarLayout>
       )}
       {creating && (
@@ -113,12 +131,12 @@ export function ProjectsPlace({ client, params }: PlaceProps<typeof views, "proj
           computer={everywhere.length > 1 ? computer?.name : undefined}
           sections={store.sections}
           client={client}
-          onClose={() => setCreating(false)}
+          onClose={() => setCreatingOn(undefined)}
           onCreated={(created) => show({ project: created })}
         />
       )}
-      <EditAsk store={store} editing={editing} close={() => setEditing(undefined)} />
-    </>
+      <EditAsk store={store} editing={editing} close={() => setEditingOn(undefined)} />
+    </PageContext.Provider>
   );
 }
 
@@ -193,21 +211,13 @@ function useAskedForm(place: Shown, navigate: Navigate<typeof views>, create: ()
   }, [asked]);
 }
 
-function Page({
-  place,
-  store,
-  live,
-  client,
-  edit,
-  create,
-}: {
-  place: Shown;
-  store: Store;
-  live: LiveState;
-  client: QuarkClient;
-  edit(project: string): void;
-  create(): void;
-}) {
+/** The page the window shows, where its layout says it is. */
+export function ProjectsPlace({ client }: PlaceProps<typeof views, "projects">) {
+  const store = useLive(projectsService.state);
+  const live = useLive(projectsService.live);
+  const page = useContext(PageContext);
+  if (!page) return null;
+  const { place, edit, create } = page;
   const { chat, project, main } = placed(place, store);
   if (place.chat && (!chat || !project)) return <Centred>This chat was deleted.</Centred>;
   if (place.project && !project) return <Centred>This project was deleted.</Centred>;
@@ -226,7 +236,7 @@ function Page({
     );
   return (
     <div className="projects-welcome">
-      <p>A project is a folder your agents work in, with a main agent you talk to.</p>
+      <p>{WHAT_A_PROJECT_IS}</p>
       <button type="button" className="projects-primary" onClick={create}>
         New project
       </button>

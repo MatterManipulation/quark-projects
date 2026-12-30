@@ -1,0 +1,221 @@
+/* ━━ In the hand ━━
+   Matter's own sizes and rows from edge to edge: the list and a project's own
+   page. What isn't here is the kit's, or as at the desk. The page's mark is outside
+   the quark's own scope, so a selector from it names `:scope` between. */
+[data-hand] :scope .projects-sidebar {
+  padding: 0;
+  --projects-mark: 36px;
+  --projects-row-x: var(--matter-gutter);
+}
+.projects-line-hold {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.projects-line {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--matter-row);
+  padding: 8px var(--matter-gutter);
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--matter-text-strong);
+  text-align: left;
+}
+.projects-line:active,
+.projects-line-hold[data-menu] {
+  background: var(--matter-press);
+}
+/* A project leads its chats, which start where its name does; New chat ends its row. */
+.projects-line-hold[data-project-line] {
+  padding-inline-end: 4px;
+}
+.projects-line-hold[data-project-line] > .projects-line {
+  min-height: var(--matter-row-tall);
+  padding-inline-end: 0;
+}
+[data-hand] :scope .projects-nest {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: 0;
+}
+[data-hand] :scope .projects-sidebar .projects-nest :is(.projects-line, .projects-fold-line) {
+  padding-inline-start: calc(var(--matter-gutter) + var(--projects-mark) + 12px);
+}
+.projects-line-words {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.projects-line-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.projects-line .projects-row-title {
+  font-size: var(--matter-size-body);
+  font-weight: 500;
+  line-height: 1.35;
+}
+.projects-line[data-unseen] .projects-row-title {
+  font-weight: 600;
+}
+.projects-line-under {
+  overflow: hidden;
+  font-size: var(--matter-size-small);
+  line-height: 1.35;
+  color: var(--matter-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.projects-line [data-state="failed"] {
+  color: var(--matter-danger);
+}
+.projects-line [data-state="asks"] {
+  color: var(--matter-warn);
+}
+.projects-line-end {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  font-size: var(--matter-size-caption);
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  color: var(--matter-text-secondary);
+}
+.projects-line-end:empty {
+  display: none;
+}
+.projects-line-end svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+[data-hand] :scope .projects-rename {
+  margin: 4px var(--matter-gutter);
+}
+[data-hand] :scope :is(.projects-section-name, .projects-fold-line) {
+  min-height: var(--matter-target);
+  margin: 0;
+  font-size: var(--matter-size-caption);
+  font-weight: 500;
+  color: var(--matter-text-secondary);
+}
+[data-hand] :scope .projects-section-name > .projects-row-title {
+  font-size: inherit;
+}
+[data-hand] :scope .projects-section-head {
+  padding-right: 4px;
+}
+/* No project yet, where the first would be. */
+.projects-none {
+  margin: 0;
+  padding: 12px var(--matter-gutter);
+  font-size: var(--matter-size-body);
+  line-height: 1.45;
+  color: var(--matter-text-secondary);
+}
+/* What Find finds. */
+[data-hand] :scope .projects-results {
+  gap: 0;
+}
+[data-hand] :scope .projects-result {
+  padding: 10px var(--matter-gutter);
+  border-radius: 0;
+}
+[data-hand] :scope .projects-result .projects-row-title {
+  font-size: var(--matter-size-body);
+  font-weight: 500;
+  line-height: 1.35;
+}
+[data-hand] :scope .projects-result :is(.projects-result-where, .projects-result-line) {
+  font-size: var(--matter-size-small);
+  color: var(--matter-text-secondary);
+}
+[data-hand] :scope .projects-result[aria-current="page"]:not(:active) {
+  background: none;
+}
+[data-hand] :scope .projects-sidebar .projects-hint {
+  margin: 0;
+  padding: 12px var(--matter-gutter);
+  font-size: var(--matter-size-small);
+}
+/* ━━ A project's own page ━━ */
+[data-hand] :scope .projects-panel {
+  padding: 0 0 16px;
+  --projects-row-x: var(--matter-gutter);
+}
+[data-hand] :scope .projects-panel > .projects-block {
+  padding: 16px var(--matter-gutter) 0;
+  border: 0;
+}
+[data-hand] :scope .projects-block-head {
+  min-height: var(--matter-target);
+  margin: 0;
+}
+[data-hand] :scope .projects-block-head > h3 {
+  font-size: var(--matter-size-caption);
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--matter-text-secondary);
+}
+[data-hand] :scope .projects-block-actions,
+[data-hand] :scope .projects-panel .projects-row-actions {
+  margin-right: -12px;
+}
+[data-hand] :scope .projects-panel :is(.projects-items, .projects-item) {
+  margin-inline: 0;
+  padding-inline: 0;
+}
+[data-hand] :scope .projects-panel .projects-item-open {
+  min-height: var(--matter-row);
+  gap: 12px;
+  font-size: var(--matter-size-body);
+}
+[data-hand] :scope .projects-panel .projects-item-open > .projects-glyph {
+  width: 20px;
+  height: 20px;
+}
+/* What goes there, while nothing is. */
+[data-hand] :scope .projects-panel .projects-hint-line {
+  padding: 0;
+  font-size: var(--matter-size-small);
+}
+[data-hand] :scope .projects-items + .projects-hint-line {
+  display: none;
+}
+/* ━━ Forms and a conversation not yet begun ━━ */
+[data-hand] :scope .projects-dialog h2 {
+  font-size: var(--matter-size-title);
+}
+[data-hand] :scope .projects-dialog :is(.projects-label, .projects-hint, .projects-quiet) {
+  font-size: var(--matter-size-small);
+}
+[data-hand] :scope .projects-dialog .projects-instructions {
+  min-height: calc(5lh + 14px);
+  font-size: var(--matter-size-body);
+}
+[data-hand] :scope .projects-folder-pick {
+  height: var(--matter-row);
+  font-size: var(--matter-size-small);
+}
+[data-hand] :scope .projects-empty {
+  max-width: none;
+  margin: 8px 0 0;
+  font-size: var(--matter-size-body);
+  text-align: start;
+}
+[data-hand] :scope .projects-notice {
+  font-size: var(--matter-size-small);
+}

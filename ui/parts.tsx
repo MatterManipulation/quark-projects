@@ -5,7 +5,7 @@ import { Button, ProblemNotice, RenameField, Tooltip, type useRename } from "@ma
 import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react";
 import { AUTOMATIC_TURNS, type Conversation, type GoesRow } from "../src/model.js";
 import { type AgentLive, type LiveState, projectsService } from "../src/service.js";
-import { PencilIcon } from "./icons.js";
+import { PencilIcon, PinIcon } from "./icons.js";
 
 /** A failure as the window says it: its words, and what to do. */
 export type ProblemWords = NonNullable<ComponentProps<typeof ProblemNotice>["problem"]>;
@@ -166,6 +166,13 @@ export const Named = ({ renaming, children }: { renaming: Renaming; children: Re
     aria-busy={renaming.naming || undefined}
   >
     {children}
+  </span>
+);
+
+/** Said of a pinned row, quietly, beside its title. */
+export const Pinned = () => (
+  <span className="projects-row-pin" role="img" aria-label="Pinned">
+    <PinIcon />
   </span>
 );
 

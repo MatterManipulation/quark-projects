@@ -1,0 +1,145 @@
+// @vitest-environment jsdom
+// In the hand a window is its list, the page over it and the project's own page over that.
+import { expect, test, vi } from "vitest";
+import {
+  all,
+  atRest,
+  button,
+  chatOf,
+  click,
+  draw,
+  handed,
+  inTheHand,
+  live,
+  NOW,
+  named,
+  nameOf,
+  one,
+  picks,
+  region,
+  requested,
+  rows,
+  sidebar,
+  store,
+  texts,
+  type,
+} from "./window-harness.js";
+
+const seeds = {
+  ...store,
+  conversations: [
+    ...store.conversations.map((each) => ({ ...each, paused: false })),
+    chatOf("h2", "Seed list", NOW - 3 * 60_000, { project: "p2" }),
+  ],
+};
+/** What the page's "…" holds, the first; the project's own page's is the second. */
+const more = (at: 0 | 1) => all("region", "More")[at] as Element;
+/** The project's own page. */
+const home = (name: string) => all("region", name).at(-1) as Element;
+
+test("the list has each project with its chats, and one tap opens a chat or starts one in any of them", async () => {
+  vi.setSystemTime(NOW);
+  inTheHand();
+  await draw({ project: "p1" }, { store: seeds });
+  expect(rows("Garden")).toEqual(["Garden Gardener", "New chat in Garden", "Seed list 3m"]);
+  expect(rows("Apartment")).toHaveLength(3);
+  await click(button("Seed list 3m", sidebar()));
+  expect(picks()).toBe(1);
+  expect(handed("chath2")).toBeTruthy();
+  await click(button("New chat in Apartment", sidebar()));
+  expect(requested).toEqual([["startChat", { project: "p1" }]]);
+  // Its bar has the search and New project; the desk's head isn't drawn.
+  expect(texts("button", region("Bar Projects"))).toContain("New project");
+  expect(all("button", "New chat", sidebar())).toEqual([]);
+});
+
+test("a row says under its name why it failed or what it waits for, with nothing to hover", async () => {
+  inTheHand();
+  await draw(
+    { project: "p1" },
+    {
+      store: seeds,
+      value: {
+        ...live,
+        agents: {
+          mp2: { status: { ...atRest, ended: { outcome: "failed", cause: "signedOut" } } },
+          chath2: { status: { ...atRest, settled: false, standing: "approval" } },
+        },
+      },
+    },
+  );
+  const [garden, , seedList] = rows("Garden");
+  expect(garden).toContain("Gardener · Signed out · Sign in again, or pick another agent");
+  expect(seedList).toContain("Seed list Pending approval");
+});
+
+test("a chat's name is its window's, said once, and its page offers what its row does, and Delete", async () => {
+  inTheHand();
+  await draw({ chat: "h2" }, { store: seeds });
+  expect(named.at(-1)).toBe("Seed list");
+  expect(all("button", "Rename chat")).toEqual([]);
+  expect(all("button", undefined, more(0)).map(nameOf)).toEqual([
+    "Pin",
+    "Rename chat…",
+    "Generate name",
+    "Archive",
+    "Delete chat…",
+  ]);
+  await click(button("Rename chat…", more(0)));
+  await type(one<HTMLInputElement>("textbox", "Chat title"), "Seeds to buy");
+  await click(button("Rename", one("dialog")));
+  await click(button("Archive", more(0)));
+  await click(button("Delete chat…", more(0)));
+  await click(button("Delete", one("dialog")));
+  expect(requested).toEqual([
+    ["renameChat", { chat: "h2", title: "Seeds to buy" }],
+    ["keep", { item: { kind: "chat", id: "h2" }, as: "archived" }],
+    ["deleteChat", { chat: "h2" }],
+  ]);
+});
+
+test("a project's page offers what its row does", async () => {
+  inTheHand();
+  await draw({ project: "p2" }, { store: seeds });
+  expect(all("button", undefined, more(0)).map(nameOf)).toEqual([
+    "Rename project…",
+    "Generate name",
+    "Edit project…",
+    "Move up",
+    "Move to section",
+    "Delete project…",
+  ]);
+  await click(button("Rename project…", more(0)));
+  await type(one<HTMLInputElement>("textbox", "Project name"), "Yard");
+  await click(button("Rename", one("dialog")));
+  expect(requested).toEqual([
+    ["editProject", { project: "p2", name: "Yard", mainName: "Gardener", section: null }],
+  ]);
+});
+
+test("a project's own page has its chats, then its files, its instructions behind its “…” and New chat in its bar", async () => {
+  inTheHand();
+  await draw({ chat: "h1" }, { store: seeds });
+  const own = home("Apartment");
+  expect(all("region", undefined, own).map(nameOf).filter(Boolean)).toEqual(
+    expect.arrayContaining(["Chats", "Files and links", "Gluons"]),
+  );
+  expect(all("region", "Instructions", own)).toEqual([]);
+  await click(button("Instructions…", more(1)));
+  expect(one<HTMLTextAreaElement>("textbox", "Instructions").value).toBe("Keep costs under 2000.");
+  await click(button("Cancel", one("dialog")));
+  const [main] = all("button", undefined, one("region", "Chats", own));
+  await click(main as HTMLElement);
+  expect(picks()).toBe(1);
+  expect(region("Conversation mp1")).toBeTruthy();
+  await click(button("New chat", region("Bar Project")));
+  expect(requested).toEqual([["startChat", { project: "p1" }]]);
+});
+
+test("with no project the list says what one is, and its bar makes the first", async () => {
+  inTheHand();
+  await draw({}, { store: { ...store, projects: [], conversations: [] } });
+  expect(sidebar().textContent).toContain("A project is a folder your agents work in");
+  await click(button("New project", region("Bar Projects")));
+  expect(one("dialog").textContent).toContain("New project");
+});
