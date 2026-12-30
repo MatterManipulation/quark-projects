@@ -229,11 +229,11 @@ export function ProjectsPlace({ client }: PlaceProps<typeof views, "projects">) 
   const live = useLive(projectsService.live);
   const page = useContext(PageContext);
   const { chat, project, main } = placed(page?.place ?? {}, store);
-  // What it shows may be behind another window, or in the hand behind the list
-  // or the project's own page. What takes a deleted one's place, the person
-  // hasn't gone to yet.
-  const inSight = useWindowInSight() && !page?.gone;
-  useLooked(live.agents, inSight ? (chat ?? main)?.key : undefined);
+  // In the hand what it shows may be behind the list, or the project's own page,
+  // and what takes a deleted one's place the person hasn't gone to yet.
+  const inSight = useWindowInSight();
+  const covered = useInHand() && (!inSight || page?.gone === true);
+  useLooked(live.agents, covered ? undefined : (chat ?? main)?.key);
   // In the hand what is deleted under the person takes them to the list.
   const { showList } = useSidebar();
   const toList = useEffectEvent(showList);

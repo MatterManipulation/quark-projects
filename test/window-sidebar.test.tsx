@@ -436,7 +436,7 @@ test("a chat that finished while the person looked elsewhere is marked until the
   expect(under("Chats of Apartment")).toEqual(["Kitchen budget"]);
 });
 
-test("a chat that finished while its window was behind another is marked until the window is in sight", async () => {
+test("at the desk a chat that finished in a window another overlaps is not marked: it may be being read", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   framed();
@@ -451,8 +451,6 @@ test("a chat that finished while its window was behind another is marked until t
   await draw({ chat: "h1" }, { store: unpaused, value: at(NOW - 60_000) });
   await inSight(false);
   await draw({ chat: "h1" }, { store: unpaused, value: at(NOW) });
-  expect(under("Chats of Apartment")).toEqual(["Kitchen budget Just finished"]);
-  await inSight(true);
   expect(under("Chats of Apartment")).toEqual(["Kitchen budget"]);
 });
 
