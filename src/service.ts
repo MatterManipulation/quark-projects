@@ -34,7 +34,9 @@ export type Found = (typeof projectsService.search.output.Type)["found"][number]
 // What a caller gives is trimmed as it is read (`given`): names, titles,
 // instructions, a message's words, what to find.
 const words = given(Schema.NonEmptyString, MESSAGE_CHARS);
-const query = given(Schema.NonEmptyString, 200);
+/** What to find, in characters. */
+const QUERY_CHARS = 200;
+const query = given(Schema.NonEmptyString, QUERY_CHARS);
 const projectName = given(projectNameSchema, NAME_CHARS);
 const agentName = given(agentNameSchema, NAME_CHARS);
 const title = given(titleSchema, NAME_CHARS);
@@ -279,7 +281,7 @@ export const projectTools = defineService("tools", {
     },
     input: {
       name: projectName,
-      mainName: agentName.annotate({
+      mainName: given(agentNameSchema, NAME_CHARS, {
         description: "The main agent's name, as the person chose it.",
       }),
       folder: Schema.String.check(Schema.isMinLength(1))
@@ -291,7 +293,10 @@ export const projectTools = defineService("tools", {
         }),
       ),
       instructions: Schema.optionalKey(
-        instructions.annotate({ description: "A first version of the person's rules for it." }),
+        given(instructionsSchema, INSTRUCTIONS_CHARS, {
+          empty: true,
+          description: "A first version of the person's rules for it.",
+        }),
       ),
     },
   },
@@ -328,7 +333,7 @@ export const projectTools = defineService("tools", {
         }),
       ),
       query: Schema.optionalKey(
-        query.annotate({
+        given(Schema.NonEmptyString, QUERY_CHARS, {
           description:
             "Finds conversations whose words start with every word given, across projects or in `project`, with the lines that matched.",
         }),
@@ -442,7 +447,9 @@ export const projectTools = defineService("tools", {
     },
     input: {
       project: idSchema,
-      title: title.annotate({ description: "Its title in the project's sidebar." }),
+      title: given(titleSchema, NAME_CHARS, {
+        description: "Its title in the project's sidebar.",
+      }),
     },
   },
   renameChat: {
@@ -462,14 +469,17 @@ export const projectTools = defineService("tools", {
     input: {
       project: idSchema,
       name: Schema.optionalKey(projectName),
-      mainName: Schema.optionalKey(agentName.annotate({ description: "The main agent's name." })),
+      mainName: Schema.optionalKey(
+        given(agentNameSchema, NAME_CHARS, { description: "The main agent's name." }),
+      ),
       section: Schema.optionalKey(
         Schema.NullOr(sectionName).annotate({
           description: "A section's name, made if new, or null for none.",
         }),
       ),
       instructions: Schema.optionalKey(
-        instructions.annotate({
+        given(instructionsSchema, INSTRUCTIONS_CHARS, {
+          empty: true,
           description:
             "The whole new text, which the person sees in the project's panel at once; the answer's `replaced` holds the old.",
         }),

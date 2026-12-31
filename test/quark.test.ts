@@ -114,8 +114,16 @@ it.effect("lists its eleven tools to agents under their names, titles and hints"
       expect(new TextEncoder().encode(said).length, tool.name).toBeLessThanOrEqual(240);
       expect(said.split(/(?<=[.!?])\s+(?=[A-Z`])/).length, tool.name).toBeLessThanOrEqual(2);
     }
-    expect(fields("delete")).toMatchObject({ target: { description: expect.any(String) } });
-    expect(fields("message")).toMatchObject({ to: { description: expect.any(String) } });
+    const described = { description: expect.any(String) };
+    expect(fields("create_project")).toMatchObject({
+      mainName: described,
+      instructions: described,
+    });
+    expect(fields("edit_project")).toMatchObject({ mainName: described, instructions: described });
+    expect(fields("find")).toMatchObject({ query: described });
+    expect(fields("start_chat")).toMatchObject({ title: described });
+    expect(fields("delete")).toMatchObject({ target: described });
+    expect(fields("message")).toMatchObject({ to: described });
   }),
 );
 
