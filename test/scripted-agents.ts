@@ -85,6 +85,8 @@ export const scriptedAgents = Effect.fn(function* () {
   const made = new Map<string, AgentDescriptor>();
   /** Every open, in order, and how many there have been, to wait on. */
   const opens: { key: string; descriptor: AgentDescriptor }[] = [];
+  /** How many agents each reading of Matter's list read. */
+  const listed: number[] = [];
   const opened = yield* SubscriptionRef.make(0);
   /** How many handles of each key Projects holds now: an open's scope ends one. */
   const handles = yield* SubscriptionRef.make<ReadonlyMap<string, number>>(new Map());
@@ -350,13 +352,14 @@ export const scriptedAgents = Effect.fn(function* () {
         yield* SubscriptionRef.update(opened, (n) => n + 1);
         return handle(key, changes);
       }),
-    list: Effect.sync(() =>
-      [...made].map(([key, descriptor]) => ({
+    list: Effect.sync(() => {
+      listed.push(made.size);
+      return [...made].map(([key, descriptor]) => ({
         key,
         descriptor,
         engine: journals.get(key)?.state.engine ?? descriptor.engine,
-      })),
-    ),
+      }));
+    }),
     options: () => Effect.die("Projects leaves model choices to Matter"),
     tell: () => Effect.die("Projects tells no agent but its own"),
     // The engine a project's main agent is named by, on the person's default.
@@ -399,6 +402,7 @@ export const scriptedAgents = Effect.fn(function* () {
     ),
     made,
     opens,
+    listed,
     /** The agent under `key` as Matter was last asked to keep it, once `holds` is true of that. */
     madeAs: (key: string, holds: (made: AgentDescriptor | undefined) => boolean) =>
       Effect.map(

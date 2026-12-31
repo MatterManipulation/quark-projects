@@ -16,6 +16,8 @@
 
 - Keys chosen for New project work while typing in a message box.
 
+- Deleting a project with many chats takes about a second where it took several, when there are many projects.
+
 - Renaming a project, its main agent or a chat renames its agents everywhere Matter names them at once, closed chats included: another quark's card, the line saying who answered, and what other quarks hear.
 
 - Approval lines keep long file and project names from hiding the change.

@@ -152,7 +152,7 @@ export const deleteProject = Effect.fn(function* (id: string) {
           ...conversations.filter((each) => each.kind === "chat"),
           ...conversations.filter((each) => each.kind === "main"),
         ].map((each) => each.key);
-        for (const key of keys) yield* roster.remove(key);
+        yield* roster.remove(keys);
         yield* store.deleteProject(id);
         for (const key of keys) yield* roster.forget(key);
       }),
