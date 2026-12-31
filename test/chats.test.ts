@@ -24,9 +24,9 @@ it.effect(
       const { agents, chat: newChat, kept, main, project, quark, seen } = yield* setup();
       yield* agents.news(main.key, { state: { ...idle, engine: "codex" } });
       yield* seen(main.key, (agent) => agent?.status?.engine === "codex");
-      yield* quark.call(projectsService.addItem, {
+      yield* quark.call(projectsService.addItems, {
         project: project.id,
-        item: { kind: "link", url: "https://example.com/lease" },
+        items: [{ kind: "link", url: "https://example.com/lease" }],
       });
       const { chat } = yield* newChat(project.id);
       expect(chat).toMatchObject({ kind: "chat", name: "New chat", titled: false });

@@ -243,9 +243,9 @@ it.effect(
     Effect.gen(function* () {
       const { store, raw, replica } = yield* setup;
       const link = { kind: "link" as const, url: "https://example.com/lease" };
-      yield* store.addItem("p1", link);
-      yield* store.addItem("p1", { ...link, title: "Lease" });
-      yield* store.addItem("p1", { kind: "file", path: "/work/plan.pdf" });
+      yield* store.addItems("p1", [link]);
+      yield* store.addItems("p1", [{ ...link, title: "Lease" }]);
+      yield* store.addItems("p1", [{ kind: "file", path: "/work/plan.pdf" }]);
       expect((yield* replica).projects[0]?.items).toEqual([
         { ...link, title: "Lease" },
         { kind: "file", path: "/work/plan.pdf" },
@@ -264,15 +264,19 @@ it.effect(
           )
           .run(),
       ).toThrow("CHECK");
-      for (let n = 1; n < 20; n++) yield* store.addItem("p1", { kind: "file", path: `/work/${n}` });
-      expect(yield* Effect.flip(store.addItem("p1", link))).toMatchObject({ _tag: "ITEM_LIMIT" });
+      for (let n = 1; n < 20; n++)
+        yield* store.addItems("p1", [{ kind: "file", path: `/work/${n}` }]);
+      // What fits of what is added together is kept.
+      yield* store.removeItem("p1", { kind: "file", path: "/work/19" });
+      expect(yield* store.addItems("p1", [{ kind: "file", path: "/work/19" }, link])).toBe(false);
+      expect((yield* replica).projects[0]?.items).toHaveLength(20);
       expect(() =>
         raw
           .prepare("INSERT INTO items(project,kind,address) VALUES('p1','link','https://c.d')")
           .run(),
       ).toThrow("item_limit");
       // The one already there takes its new title, at the limit too.
-      yield* store.addItem("p1", { kind: "file", path: "/work/1", title: "One" });
+      yield* store.addItems("p1", [{ kind: "file", path: "/work/1", title: "One" }]);
       expect((yield* replica).projects[0]?.items).toContainEqual({
         kind: "file",
         path: "/work/1",
@@ -432,11 +436,11 @@ it.effect(
           throw new TypeError("No title");
         },
       };
-      const exit = yield* Effect.exit(store.addItem("p1", bug));
+      const exit = yield* Effect.exit(store.addItems("p1", [bug]));
       expect(Exit.isFailure(exit) && Cause.hasDies(exit.cause) && !Cause.hasFails(exit.cause)).toBe(
         true,
       );
-      yield* store.addItem("p1", { kind: "link", url: "https://example.com" });
+      yield* store.addItems("p1", [{ kind: "link", url: "https://example.com" }]);
       expect((yield* store.project("p1")).items).toEqual([
         { kind: "link", url: "https://example.com" },
       ]);

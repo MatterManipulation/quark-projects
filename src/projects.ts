@@ -5,9 +5,10 @@ import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import type { AgentEngine, GluonRef } from "@matter/sdk";
 import { gluonKey } from "@matter/sdk";
-import { Agents } from "@matter/sdk/backend";
+import { Agents, Quark } from "@matter/sdk/backend";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
@@ -16,6 +17,7 @@ import {
   GluonGone,
   GluonLimit,
   ItemFileMissing,
+  ItemLimit,
   ProjectDeleting,
 } from "./errors.js";
 import { newId } from "./ids.js";
@@ -160,21 +162,34 @@ export const deleteProject = Effect.fn(function* (id: string) {
   );
 });
 
-/** A file or link for the project's agents: a file must be where it was picked. */
-export const addItem = Effect.fn(function* (project: string, item: Item) {
-  if (item.kind === "file") {
-    const there =
-      isAbsolute(item.path) &&
-      (yield* Effect.promise(() =>
-        stat(item.path).then(
-          () => true,
-          () => false,
-        ),
-      ));
-    if (!there) return yield* new ItemFileMissing({ path: item.path });
-  }
-  yield* (yield* Store).addItem(project, item);
-  yield* retell(project);
+/** Why `item` can't be added, if it can't: a file must be where it was picked. */
+const missing = (item: Item) =>
+  item.kind === "link"
+    ? Effect.succeed(undefined)
+    : Effect.promise(async () => {
+        const there =
+          isAbsolute(item.path) &&
+          (await stat(item.path).then(
+            () => true,
+            () => false,
+          ));
+        return there ? undefined : new ItemFileMissing({ path: item.path });
+      });
+/** Files and links for the project's agents, who are told once for them all.
+ * One that can't be kept leaves the others, and why is said once they are
+ * told. It goes on for the run, not for whoever asked: a person who opens
+ * another project meanwhile ends the call, not the adding. */
+export const addItems = Effect.fn(function* (project: string, items: readonly Item[]) {
+  const adding = Effect.gen(function* () {
+    const gone = yield* Effect.forEach(items, missing, { concurrency: "unbounded" });
+    const there = items.filter((_, at) => !gone[at]);
+    const fits = there.length === 0 || (yield* (yield* Store).addItems(project, there));
+    if (there.length > 0) yield* retell(project);
+    const why = gone.find((each) => each !== undefined) ?? (fits ? undefined : new ItemLimit());
+    if (why) return yield* why;
+  });
+  // Its failure is the caller's to say, not the log's.
+  yield* yield* Fiber.join(yield* Quark.background(Effect.exit(adding)));
 });
 export const removeItem = Effect.fn(function* (project: string, item: Item) {
   yield* (yield* Store).removeItem(project, item);

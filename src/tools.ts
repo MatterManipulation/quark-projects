@@ -17,7 +17,7 @@ import { addressOf, titleOf } from "./model.js";
 import { keyOf, mainName, openConversation, senderOf } from "./opening.js";
 import {
   addGluon,
-  addItem,
+  addItems,
   createProject,
   editProject,
   readProject,
@@ -207,7 +207,7 @@ export const projectToolHandlers = implement(
     readProject: ({ project, from }) =>
       Effect.map(readProject(project), (whole) => projectPage(whole, from)),
     item: Effect.fn(function* ({ project, item, remove }) {
-      yield* remove ? removeItem(project, item) : addItem(project, item);
+      yield* remove ? removeItem(project, item) : addItems(project, [item]);
       return { items: (yield* (yield* Store).project(project)).items };
     }),
     gluon: Effect.fn(function* ({ project, gluon, remove }) {

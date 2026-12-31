@@ -30,12 +30,14 @@ const prepared = Effect.gen(function* () {
   );
   yield* store.createChat({ id: "c2", project: "p1", key: "chat2", engine: "claude" }, 2);
   yield* store.renameChat("c2", "Testing plan");
-  yield* store.addItem("p1", { kind: "file", path: "/work/private/infra-bugs.md" });
-  yield* store.addItem("p1", {
-    kind: "link",
-    url: "https://example.com/private",
-    title: "Infra guide",
-  });
+  yield* store.addItems("p1", [{ kind: "file", path: "/work/private/infra-bugs.md" }]);
+  yield* store.addItems("p1", [
+    {
+      kind: "link",
+      url: "https://example.com/private",
+      title: "Infra guide",
+    },
+  ]);
   yield* store.changeGluons("p1", () => Result.succeed([gluon]));
   const before = yield* committed;
   const beforeState = yield* store.state.get;
@@ -325,7 +327,7 @@ it.effect("renames keep both name starts, an ellipsis and the clause after the d
       url: "https://example.test/rename",
       title: "A".repeat(200),
     };
-    yield* other.quark.call(projectsService.addItem, { project: other.project.id, item });
+    yield* other.quark.call(projectsService.addItems, { project: other.project.id, items: [item] });
     for (const end of ["Test", "Prod"]) {
       expect(
         yield* other.quark.agent.describe(projectTools.item, {

@@ -205,7 +205,7 @@ test("files and links the project's agents see are added and removed beside the 
   await click(button("Add"));
   expect(requested).toEqual([
     ["removeItem", { project: "p1", item: { kind: "link", url: "https://example.com/lease" } }],
-    ["addItem", { project: "p1", item: { kind: "link", url: "https://example.com/plan" } }],
+    ["addItems", { project: "p1", items: [{ kind: "link", url: "https://example.com/plan" }] }],
   ]);
   // Added, the link being written is put away.
   expect(all("textbox", "Link", panel())).toEqual([]);
@@ -215,7 +215,7 @@ test("a link written while the last one saves stays written when that one lands,
   await draw({ project: "p1" });
   await click(button("Add link"));
   const field = () => one<HTMLInputElement>("textbox", "Link", panel());
-  const answer = hold("addItem");
+  const answer = hold("addItems");
   await type(field(), "https://example.com/plan");
   await click(button("Add"));
   await type(field(), "https://example.com/budget");
@@ -223,14 +223,14 @@ test("a link written while the last one saves stays written when that one lands,
   expect(field().value).toBe("https://example.com/budget");
   await click(button("Add"));
   expect(requested).toEqual([
-    ["addItem", { project: "p1", item: { kind: "link", url: "https://example.com/plan" } }],
-    ["addItem", { project: "p1", item: { kind: "link", url: "https://example.com/budget" } }],
+    ["addItems", { project: "p1", items: [{ kind: "link", url: "https://example.com/plan" }] }],
+    ["addItems", { project: "p1", items: [{ kind: "link", url: "https://example.com/budget" }] }],
   ]);
   expect(all("textbox", "Link", panel())).toEqual([]);
 });
 
 test("a link is added only as a web address, and one refused stays written, saying why", async () => {
-  refusingOnce.add("addItem");
+  refusingOnce.add("addItems");
   await draw({ project: "p1" });
   await click(button("Add link"));
   const field = () => one<HTMLInputElement>("textbox", "Link", panel());
@@ -254,8 +254,8 @@ test("a link is added only as a web address, and one refused stays written, sayi
   expect(all("textbox", "Link", panel())).toEqual([]);
   expect(files().textContent).not.toContain(REFUSED);
   expect(requested).toEqual([
-    ["addItem", { project: "p1", item: { kind: "link", url: "https://example.com/plan" } }],
-    ["addItem", { project: "p1", item: { kind: "link", url: "https://example.com/plan" } }],
+    ["addItems", { project: "p1", items: [{ kind: "link", url: "https://example.com/plan" }] }],
+    ["addItems", { project: "p1", items: [{ kind: "link", url: "https://example.com/plan" }] }],
   ]);
 });
 
@@ -296,7 +296,9 @@ test("the gluons a project holds show beside its files and links, in Matter's li
   expect(removable()).toEqual([]);
 });
 
-test("files dropped together are each added, one after another", async () => {
+// Fails if each file waits for the one before: a person who opened another
+// project meanwhile lost those still waiting, and nothing said so.
+test("files dropped together are added together", async () => {
   const client = { pathOf: (file: File) => `/work/${file.name}` } as unknown as QuarkClient;
   await draw({ project: "p2" }, { client });
   const drop = new Event("drop", { bubbles: true, cancelable: true });
@@ -304,8 +306,34 @@ test("files dropped together are each added, one after another", async () => {
   Object.defineProperty(drop, "dataTransfer", { value: { types: ["Files"], files } });
   await act(async () => one("region", "Files and links", panel()).dispatchEvent(drop));
   expect(requested).toEqual([
-    ["addItem", { project: "p2", item: { kind: "file", path: "/work/lease.pdf" } }],
-    ["addItem", { project: "p2", item: { kind: "file", path: "/work/plan.pdf" } }],
+    [
+      "addItems",
+      {
+        project: "p2",
+        items: [
+          { kind: "file", path: "/work/lease.pdf" },
+          { kind: "file", path: "/work/plan.pdf" },
+        ],
+      },
+    ],
+  ]);
+});
+
+test("of more files than a project holds, one more than fits is sent, so its refusal says why", async () => {
+  const client = { pathOf: (file: File) => `/work/${file.name}` } as unknown as QuarkClient;
+  await draw({ project: "p2" }, { client });
+  const drop = new Event("drop", { bubbles: true, cancelable: true });
+  const files = Array.from({ length: 30 }, (_, n) => new File(["a"], `${n}.pdf`));
+  Object.defineProperty(drop, "dataTransfer", { value: { types: ["Files"], files } });
+  await act(async () => one("region", "Files and links", panel()).dispatchEvent(drop));
+  expect(requested).toEqual([
+    [
+      "addItems",
+      {
+        project: "p2",
+        items: files.slice(0, 21).map(({ name }) => ({ kind: "file", path: `/work/${name}` })),
+      },
+    ],
   ]);
 });
 
@@ -368,15 +396,15 @@ test("gluons whose change was refused say why, and show as the project holds the
   expect(removable()).toContain("Remove Release");
 });
 
-test("a file that couldn't be added still says why once the one dropped with it was", async () => {
+test("a file that couldn't be added says why", async () => {
   const client = { pathOf: (file: File) => `/work/${file.name}` } as unknown as QuarkClient;
   await draw({ project: "p2" }, { client });
-  refusingOnce.add("addItem");
+  refusingOnce.add("addItems");
   const drop = new Event("drop", { bubbles: true, cancelable: true });
   const files = [new File(["a"], "lease.pdf"), new File(["b"], "plan.pdf")];
   Object.defineProperty(drop, "dataTransfer", { value: { types: ["Files"], files } });
   await act(async () => one("region", "Files and links", panel()).dispatchEvent(drop));
-  expect(requested.map(([name]) => name)).toEqual(["addItem", "addItem"]);
+  expect(requested.map(([name]) => name)).toEqual(["addItems"]);
   expect(one("region", "Files and links", panel()).textContent).toContain(REFUSED);
 });
 

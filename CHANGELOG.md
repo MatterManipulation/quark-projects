@@ -34,6 +34,7 @@
 - Saved Projects data does not carry over this release. Projects refuses an older store and leaves its database untouched.
 - Projects keeps its box icon in Matter’s style. **Find**, **New project** and **New chat** share the sidebar’s head; **Add file** and **Add link** sit at their panel heading, and **Gluons** has one heading.
 - Chat rows show work and waiting times, unread finishes, and a failure’s dot with its reason and next step on hover; in a narrow sidebar the name keeps its room. Folded projects show their chats’ standing; folded **Archived** marks only chats that need you.
+- Files dropped together on a project are saved together: opening another project at once no longer loses the ones still waiting.
 - After a restart, chats used within the last day show their status without being opened.
 - **New project** starts on your default agent, the one Matter's own conversation uses; its **Agent** menu sits at its row's end.
 - The frame names the project and holds **Edit** and **Delete**. A chat’s title renames it; the project’s folder sits at the top of its panel.
