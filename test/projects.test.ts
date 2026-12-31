@@ -263,6 +263,65 @@ it.effect(
     }),
 );
 
+// Fails if a change replaces a list or its rows: Matter sends every window
+// what isn't the value it was, all the chats of every project for one's name.
+it.effect("changes only what changed of what the window draws, as one opened afresh reads it", () =>
+  Effect.gen(function* () {
+    const { chat: newChat, project, quark, store } = yield* setup();
+    const garden = yield* quark.call(projectsService.createProject, {
+      name: "Garden",
+      folder: quark.dataDir,
+      engine: "claude",
+      instructions: "",
+    });
+    const { chat: lease } = yield* newChat(project.id, "Lease");
+    yield* newChat(project.id, "Movers");
+    const { chat: beds } = yield* newChat(garden.id, "Beds");
+    /** The IDs of the rows that aren't the value they were, once `change` is made. */
+    const changed = <E, R>(change: Effect.Effect<unknown, E, R>) =>
+      Effect.gen(function* () {
+        const rows = Effect.map(store, (of) => [...of.projects, ...of.conversations]);
+        const was = new Set<unknown>(yield* rows);
+        yield* change;
+        return (yield* rows).filter((each) => !was.has(each)).map(({ id }) => id);
+      });
+    const keep = (as: "pinned" | null) =>
+      quark.call(projectsService.keep, { item: { kind: "chat", id: lease.id }, as });
+    expect(
+      yield* changed(quark.call(projectsService.renameChat, { chat: lease.id, title: "Deposit" })),
+    ).toEqual([lease.id]);
+    expect(yield* changed(keep("pinned"))).toEqual([lease.id]);
+    expect(yield* changed(keep(null))).toEqual([lease.id]);
+    expect((yield* store).conversations.find(({ id }) => id === lease.id)).not.toHaveProperty(
+      "kept",
+    );
+    const { projects } = yield* store;
+    expect(
+      yield* changed(
+        quark.call(projectsService.moveProject, {
+          project: garden.id,
+          section: null,
+          before: project.id,
+        }),
+      ),
+    ).toEqual([project.id, garden.id]);
+    // Moved, a project is its place alone: what it holds is the value it was.
+    for (const [at, moved] of (yield* store).projects.entries())
+      expect(moved.items).toBe(projects[at]?.items);
+    expect(yield* changed(quark.call(projectsService.deleteChat, { chat: lease.id }))).toEqual([]);
+    const kept = yield* store;
+    yield* quark.restart;
+    expect(yield* store).toEqual(kept);
+    expect(
+      yield* changed(quark.call(projectsService.deleteProject, { project: project.id })),
+    ).toEqual([]);
+    expect((yield* store).conversations.map(({ id }) => id)).toEqual([
+      garden.conversation,
+      beds.id,
+    ]);
+  }),
+);
+
 it.effect(
   "edits a project for an agent in one step: what it leaves out kept, a section by name, the instructions it replaced answered",
   () =>

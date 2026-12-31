@@ -16,6 +16,8 @@
 
 - Keys chosen for New project work while typing in a message box.
 
+- Renaming, pinning or starting a chat sends an open window that chat, not every chat of every project again: lighter on a phone or a slow link once there are many.
+
 - Renaming a project, its main agent or a chat renames its agents everywhere Matter names them at once, closed chats included: another quark's card, the line saying who answered, and what other quarks hear.
 
 - Approval lines keep long file and project names from hiding the change.
