@@ -73,6 +73,40 @@ it.effect("gives a closed agent the edited names without opening it", () =>
   }),
 );
 
+// Fails if an edit of what no agent is told tells them all again: Matter reads
+// each closed chat's journal to do it, and says each one to every window.
+it.effect("an edit that changes nothing its agents are told leaves them be", () =>
+  Effect.gen(function* () {
+    const { agents, main, project, quark, chat: newChat, store } = yield* setup();
+    const { chat } = yield* newChat(project.id, "Lease");
+    yield* TestClock.adjust("25 hours");
+    yield* quark.restart;
+    // Its main conversation shown, its chat closed.
+    yield* quark.call(projectsService.openConversation, { conversation: main.id });
+    const before = agents.opens.length;
+    const edit = (name: string, section: string | null) =>
+      quark.call(projectsService.editProject, {
+        project: project.id,
+        name,
+        mainName: "Reader",
+        section,
+      });
+    // As the Edit form sends it, names and all.
+    yield* edit("Apartment", "Home");
+    yield* edit("Apartment", "Home");
+    yield* quark.call(projectsService.setInstructions, {
+      project: project.id,
+      instructions: project.instructions,
+    });
+    expect((yield* store).projects[0]?.section).not.toBeNull();
+    // A new name reaches both, once: nothing told them before it.
+    yield* edit("Flat", "Home");
+    yield* agents.madeAs(main.key, (made) => made?.place === "Flat");
+    yield* agents.madeAs(chat.key, (made) => made?.place === "Flat › Lease");
+    expect(agents.opens.slice(before).map(({ key }) => key)).toEqual([main.key, chat.key]);
+  }),
+);
+
 // Fails if a closed agent is told from the conversation as it was when the
 // edit began: a chat renamed while the edit waited on an open agent would
 // take its old name back.
@@ -125,16 +159,16 @@ it.effect("a closed agent Matter won't tell the new names shows why", () =>
     yield* quark.call(projectsService.editProject, {
       project: project.id,
       name: "Apartment",
-      mainName: "Mira",
+      mainName: "Mira Two",
       section: null,
     });
-    yield* agents.madeAs(main.key, (made) => made?.name === "Mira");
+    yield* agents.madeAs(main.key, (made) => made?.name === "Mira Two");
     // The next one waits under the same permit, so this one has ended whole.
     const next = yield* agents.holdOpen(main.key);
     yield* quark.call(projectsService.editProject, {
       project: project.id,
       name: "Apartment",
-      mainName: "Mira Two",
+      mainName: "Mira Three",
       section: null,
     });
     yield* Deferred.await(next.reached);

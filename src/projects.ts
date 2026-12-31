@@ -100,8 +100,9 @@ export const moveProject = Effect.fn(function* (
 });
 
 /** Edits a project, in one step, whoever asks: what `edit` leaves out stays,
- * and a section by name is made if there is none. Its agents take its
- * names and instructions before their next prompt (`retell`).
+ * and a section by name is made if there is none. Its agents take new names
+ * and instructions before their next prompt (`retell`); a new section
+ * alone leaves them be.
  * Answers the instructions it replaced, when it did. */
 export const editProject = Effect.fn(function* (
   id: string,
@@ -113,7 +114,7 @@ export const editProject = Effect.fn(function* (
   },
 ) {
   const { name, mainName: named, instructions, section } = edit;
-  const replaced = yield* (yield* Store).editProject(id, {
+  const { replaced, told } = yield* (yield* Store).editProject(id, {
     ...(name === undefined ? {} : { name }),
     ...(named === undefined ? {} : { mainName: named }),
     ...(instructions === undefined ? {} : { instructions }),
@@ -121,7 +122,7 @@ export const editProject = Effect.fn(function* (
       ? {}
       : { section: section === null ? null : yield* sectionNamed(section) }),
   });
-  yield* retell(id);
+  if (told) yield* retell(id);
   return replaced;
 });
 /** A project as it stands, as an agent reads it: its section by name. */

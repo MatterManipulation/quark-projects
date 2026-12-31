@@ -141,7 +141,8 @@ const moveProject =
     });
 /** Edits a project, in one step: its name, its main agent's, its instructions,
  * and its section, whose end it goes to if that changes. What `edit` leaves out
- * stays. Answers the instructions it replaced, when it did. */
+ * stays. Answers the instructions it replaced, when it did, and whether what
+ * its agents are told changed: they are told no section. */
 const editProject =
   ({ prepare: q, write }: Kit) =>
   (
@@ -157,9 +158,9 @@ const editProject =
       q("UPDATE conversations SET name=? WHERE project=? AND main=1").run(mainName, id);
       if (edit.section !== undefined) setSection(q, id, edit.section);
       if (rows.project(q, id)?.section !== was.section) toEnd(q, id);
-      return done(instructions === was.instructions ? undefined : was.instructions, {
-        project: id,
-      });
+      const replaced = instructions === was.instructions ? undefined : was.instructions;
+      const told = replaced !== undefined || name !== was.name || mainName !== wasNamed;
+      return done({ replaced, told }, { project: id });
     });
 const deleteProject =
   ({ prepare: q, write }: Kit) =>
