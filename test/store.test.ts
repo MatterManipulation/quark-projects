@@ -19,7 +19,17 @@ import * as Fiber from "effect/Fiber";
 import * as Ref from "effect/Ref";
 import type { Item, Store as Stored } from "../src/model.js";
 import { MATCH_END as E, MATCH_START as S } from "../src/search.js";
-import { line, made, main, opened, raw as rawOf, setup, temporary, waiting } from "./stores.js";
+import {
+  anotherProject,
+  line,
+  made,
+  main,
+  opened,
+  raw as rawOf,
+  setup,
+  temporary,
+  waiting,
+} from "./stores.js";
 
 const project = { ...made, conversation: main.id };
 const chats = (store: { readonly conversations: readonly Stored["conversations"][number][] }) =>
@@ -210,6 +220,54 @@ it.effect("finds every conversation for any searcher, ten a page, newest first",
     expect(
       (yield* store.search("survey", { from: 10 })).found.map((each) => each.title ?? "main"),
     ).toEqual(["Survey 1", "main"]);
+  }),
+);
+
+it.effect("gives each place on any page its own first five lines, oldest first", () =>
+  Effect.gen(function* () {
+    const { store } = yield* setup;
+    yield* anotherProject(store, "p2");
+    // Seven lines a chat, read newest first, 4 and 3 at one time, and an older one that doesn't match.
+    const said = (chat: number) => [
+      ...[7, 6, 5, 4, 3, 2, 1].map((n) => ({
+        ...line(`e${n}`, `Survey ${chat}.${n}`),
+        at: n === 4 ? 3 : n,
+      })),
+      { ...line("e0", "Nothing yet."), at: 0 },
+    ];
+    for (let n = 1; n <= 12; n++) {
+      const project = n % 2 ? "p1" : "p2";
+      yield* store.createChat({ id: `h${n}`, project, key: `chath${n}`, engine: "claude" }, 10 + n);
+      yield* store.renameChat(`h${n}`, `Room ${n}`);
+      yield* store.index(project, `chath${n}`, said(n));
+    }
+    // Found by its name alone, as new as chat 5: its key puts it first.
+    yield* store.createChat({ id: "h13", project: "p1", key: "chath13", engine: "claude" }, 15);
+    yield* store.renameChat("h13", "Survey plans");
+    yield* store.index("p1", "chath13", [line("e1", "Nothing yet.")]);
+    const place = (n: number) => ({
+      project: n % 2 ? "p1" : "p2",
+      chat: `h${n}`,
+      title: `Room ${n}`,
+      lines: [1, 2, 4, 3, 5].map((each) => ({
+        author: "Claude",
+        text: `${S}Survey${E} ${n}.${each}`,
+      })),
+    });
+    const named = { project: "p1", chat: "h13", title: "Survey plans", lines: [] };
+    expect(yield* store.search("survey")).toStrictEqual({
+      found: [...[12, 11, 10, 9, 8, 7, 6].map(place), named, place(5), place(4)],
+      next: 10,
+    });
+    expect(yield* store.search("survey", { from: 10 })).toStrictEqual({
+      found: [3, 2, 1].map(place),
+    });
+    expect(yield* store.search("survey", { project: "p1", from: 1 })).toStrictEqual({
+      found: [place(9), place(7), named, place(5), place(3), place(1)],
+    });
+    expect(yield* store.search("survey", { project: "p2" })).toStrictEqual({
+      found: [12, 10, 8, 6, 4, 2].map(place),
+    });
   }),
 );
 
