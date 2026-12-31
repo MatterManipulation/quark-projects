@@ -5,9 +5,10 @@ import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import type { AgentEngine, GluonRef } from "@matter/sdk";
 import { gluonKey } from "@matter/sdk";
-import { Agents } from "@matter/sdk/backend";
+import { Agents, Quark } from "@matter/sdk/backend";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
@@ -16,6 +17,7 @@ import {
   GluonGone,
   GluonLimit,
   ItemFileMissing,
+  ItemLimit,
   ProjectDeleting,
 } from "./errors.js";
 import { newId } from "./ids.js";
@@ -100,8 +102,9 @@ export const moveProject = Effect.fn(function* (
 });
 
 /** Edits a project, in one step, whoever asks: what `edit` leaves out stays,
- * and a section by name is made if there is none. Its agents take its
- * names and instructions before their next prompt (`retell`).
+ * and a section by name is made if there is none. Its agents take new names
+ * and instructions before their next prompt (`retell`); a new section
+ * alone leaves them be.
  * Answers the instructions it replaced, when it did. */
 export const editProject = Effect.fn(function* (
   id: string,
@@ -113,7 +116,7 @@ export const editProject = Effect.fn(function* (
   },
 ) {
   const { name, mainName: named, instructions, section } = edit;
-  const replaced = yield* (yield* Store).editProject(id, {
+  const { replaced, told } = yield* (yield* Store).editProject(id, {
     ...(name === undefined ? {} : { name }),
     ...(named === undefined ? {} : { mainName: named }),
     ...(instructions === undefined ? {} : { instructions }),
@@ -121,7 +124,7 @@ export const editProject = Effect.fn(function* (
       ? {}
       : { section: section === null ? null : yield* sectionNamed(section) }),
   });
-  yield* retell(id);
+  if (told) yield* retell(id);
   return replaced;
 });
 /** A project as it stands, as an agent reads it: its section by name. */
@@ -152,7 +155,7 @@ export const deleteProject = Effect.fn(function* (id: string) {
           ...conversations.filter((each) => each.kind === "chat"),
           ...conversations.filter((each) => each.kind === "main"),
         ].map((each) => each.key);
-        for (const key of keys) yield* roster.remove(key);
+        yield* roster.remove(keys);
         yield* store.deleteProject(id);
         for (const key of keys) yield* roster.forget(key);
       }),
@@ -160,21 +163,34 @@ export const deleteProject = Effect.fn(function* (id: string) {
   );
 });
 
-/** A file or link for the project's agents: a file must be where it was picked. */
-export const addItem = Effect.fn(function* (project: string, item: Item) {
-  if (item.kind === "file") {
-    const there =
-      isAbsolute(item.path) &&
-      (yield* Effect.promise(() =>
-        stat(item.path).then(
-          () => true,
-          () => false,
-        ),
-      ));
-    if (!there) return yield* new ItemFileMissing({ path: item.path });
-  }
-  yield* (yield* Store).addItem(project, item);
-  yield* retell(project);
+/** Why `item` can't be added, if it can't: a file must be where it was picked. */
+const missing = (item: Item) =>
+  item.kind === "link"
+    ? Effect.succeed(undefined)
+    : Effect.promise(async () => {
+        const there =
+          isAbsolute(item.path) &&
+          (await stat(item.path).then(
+            () => true,
+            () => false,
+          ));
+        return there ? undefined : new ItemFileMissing({ path: item.path });
+      });
+/** Files and links for the project's agents, who are told once for them all.
+ * One that can't be kept leaves the others, and why is said once they are
+ * told. It goes on for the run, not for whoever asked: a person who opens
+ * another project meanwhile ends the call, not the adding. */
+export const addItems = Effect.fn(function* (project: string, items: readonly Item[]) {
+  const adding = Effect.gen(function* () {
+    const gone = yield* Effect.forEach(items, missing, { concurrency: "unbounded" });
+    const there = items.filter((_, at) => !gone[at]);
+    const fits = there.length === 0 || (yield* (yield* Store).addItems(project, there));
+    if (there.length > 0) yield* retell(project);
+    const why = gone.find((each) => each !== undefined) ?? (fits ? undefined : new ItemLimit());
+    if (why) return yield* why;
+  });
+  // Its failure is the caller's to say, not the log's.
+  yield* yield* Fiber.join(yield* Quark.background(Effect.exit(adding)));
 });
 export const removeItem = Effect.fn(function* (project: string, item: Item) {
   yield* (yield* Store).removeItem(project, item);

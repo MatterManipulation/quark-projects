@@ -15,6 +15,9 @@ import { MessageInvalid } from "../public/errors.js";
 import { GLUONS_PER_PROJECT, ITEMS_PER_PROJECT } from "../public/limits.js";
 
 export { GLUONS_PER_PROJECT, ITEMS_PER_PROJECT } from "../public/limits.js";
+/** The most files and links added together: one more than a project holds, so
+ * whoever adds too many keeps what fits and hears why the rest isn't. */
+export const ITEMS_AT_ONCE = ITEMS_PER_PROJECT + 1;
 
 export { gluonRefSchema };
 
@@ -51,10 +54,12 @@ const lineSchema = (max: number) =>
 export const given = <S extends Schema.Codec<string, string>>(
   kept: S,
   max: number,
-  { empty = false } = {},
+  { empty = false, description }: { empty?: boolean; description?: string } = {},
 ) => {
-  const sent = Schema.String.check(Schema.isMaxCodePoints(max));
-  return (empty ? sent : sent.check(Schema.isMinLength(1))).pipe(
+  const text = Schema.String.check(Schema.isMaxCodePoints(max));
+  const sent = empty ? text : text.check(Schema.isMinLength(1));
+  // On what is sent: a tool's schema says that side alone.
+  return (description === undefined ? sent : sent.annotate({ description })).pipe(
     Schema.decodeTo(Schema.Trim),
     Schema.decodeTo(kept),
   );

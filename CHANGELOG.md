@@ -7,6 +7,20 @@
 - On a phone the panel's button opens the project's own page: its chats, then its files, links and gluons, with **Instructions** (to read, links and all, or **Edit**) and **Copy folder path** in its **…** and **New chat** in the bar.
 - On a phone a chat that finishes while you are at the list, or on its project's own page, is marked there until you open it. Deleting the chat or project you are in goes back to the list.
 - On a phone a project you make opens at once, Back keeps a **New project** form you have begun, and a computer without projects is listed so you can make its first. Turning a tablet keeps the instructions you are writing.
+
+## 0.15.0
+
+- Agents read what the main agent's name, the instructions, a chat's title and a search mean in each tool, such as that new instructions replace the whole text.
+- **Find** draws at most 50 chats by their names, those pinned and then the newest, and says how many there are: with hundreds of chats the first letter no longer stutters.
+- Renaming, pinning or starting a chat sends an open window that chat, not every chat of every project again: lighter on a phone or a slow link once there are many.
+- Moving a project to another section no longer reads each of its closed chats again.
+- **Find** answers the first letters you type several times sooner when there is much to search, and agents' calls to Projects wait less while it looks.
+- Agents see which conversations work or need you, and why, as they list projects or read a conversation.
+- Deleting a project with many chats takes about a second where it took several, when there are many projects.
+- Files dropped together on a project are saved together: opening another project at once no longer loses the ones still waiting.
+
+## 0.14.0
+
 - With Projects on more than one computer, the **+** at a computer's name makes a project there. A computer that can't be reached keeps its projects listed, dimmed. With one computer nothing changes.
 - **New project** offers Antigravity, which can't start a new chat from an earlier point. A chat whose agent refused its tools says **Tools refused · Choose another agent**.
 - A project’s folder accepts `~/…`, as Code’s does. A missing folder is refused with its expanded path.

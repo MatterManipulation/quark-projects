@@ -5,12 +5,15 @@ import { homedir } from "node:os";
 import { join, relative } from "node:path";
 import { expect, it } from "@effect/vitest";
 import { CONTEXT_LIMITS, type GluonRef, gluonLines } from "@matter/sdk";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
 import {
   GLUONS_PER_PROJECT,
   INSTRUCTIONS_CHARS,
+  ITEMS_AT_ONCE,
   ITEMS_PER_PROJECT,
   NAME_CHARS,
 } from "../src/model.js";
@@ -74,15 +77,102 @@ it.effect(
 );
 
 it.effect(
+  "tells the agents once of what is added together, one that can't be leaving the rest",
+  () =>
+    Effect.gen(function* () {
+      const { agents, main, project, quark } = yield* setup();
+      const link = (n: number) => ({ kind: "link" as const, url: `https://example.com/${n}` });
+      const missing = join(quark.dataDir, "missing.pdf");
+      expect(
+        yield* Effect.flip(
+          quark.call(projectsService.addItems, {
+            project: project.id,
+            items: [link(1), { kind: "file", path: missing }, link(2), link(3)],
+          }),
+        ),
+      ).toMatchObject({ _tag: "ITEM_FILE_MISSING", path: missing });
+      expect((yield* quark.read(projectsService.state)).projects[0]?.items).toEqual(
+        [1, 2, 3].map(link),
+      );
+      const told = agents.opens.filter((each) =>
+        each.descriptor.instructions?.includes("example.com"),
+      );
+      expect(told.map((each) => each.key)).toEqual([main.key]);
+      expect(agents.made.get(main.key)?.instructions).toContain("https://example.com/3");
+    }),
+);
+
+const links = (count: number) =>
+  Array.from({ length: count }, (_, n) => ({
+    kind: "link" as const,
+    url: `https://example.com/${n}`,
+  }));
+
+// Fails if the call's end, as the person opens another project, ends the work:
+// files kept, and an agent never told of them.
+it.effect("tells every agent of what is added though the person leaves meanwhile", () =>
+  Effect.gen(function* () {
+    const { agents, main, project, quark, chat: newChat } = yield* setup();
+    const { chat } = yield* newChat(project.id, "Lease");
+    yield* TestClock.adjust("25 hours");
+    yield* quark.restart;
+    // Its main conversation shown, its chat closed: told once the open one is.
+    yield* quark.call(projectsService.openConversation, { conversation: main.id });
+    const held = yield* agents.holdOpen(main.key);
+    const adding = yield* Effect.forkChild(
+      quark.call(projectsService.addItems, { project: project.id, items: links(2) }),
+    );
+    yield* Deferred.await(held.reached);
+    yield* Fiber.interrupt(adding);
+    yield* Deferred.succeed(held.release, undefined);
+    for (const key of [main.key, chat.key])
+      yield* agents.madeAs(
+        key,
+        (made) => made?.instructions?.includes("https://example.com/1") === true,
+      );
+  }),
+);
+
+// Fails if adding can't be ended: Matter waits for it, and stops Projects by force.
+it.effect("stops while an agent is told of what was added, which is kept", () =>
+  Effect.gen(function* () {
+    const { agents, main, project, quark, store } = yield* setup();
+    const held = yield* agents.holdOpen(main.key);
+    yield* Effect.forkChild(
+      quark.call(projectsService.addItems, { project: project.id, items: links(2) }),
+    );
+    yield* Deferred.await(held.reached);
+    yield* quark.restart;
+    expect((yield* store).projects[0]?.items).toEqual(links(2));
+    yield* Deferred.succeed(held.release, undefined);
+    yield* quark.call(projectsService.openConversation, { conversation: main.id });
+    expect(agents.made.get(main.key)?.instructions).toContain("https://example.com/1");
+  }),
+);
+
+it.effect("keeps what fits of more than a project holds, saying why the rest isn't", () =>
+  Effect.gen(function* () {
+    const { agents, main, project, quark, store } = yield* setup();
+    const items = links(ITEMS_AT_ONCE);
+    const add = (to: string) =>
+      Effect.flip(quark.call(projectsService.addItems, { project: to, items }));
+    expect(yield* add(project.id)).toMatchObject({ _tag: "ITEM_LIMIT" });
+    expect((yield* store).projects[0]?.items).toEqual(links(ITEMS_PER_PROJECT));
+    expect(agents.made.get(main.key)?.instructions).toContain("…and 10 more");
+    expect(yield* add("gone")).toMatchObject({ _tag: "PROJECT_NOT_FOUND" });
+  }),
+);
+
+it.effect(
   "points every agent of the project to its files and links through its instructions, starting no turn",
   () =>
     Effect.gen(function* () {
       const { agents, asMain, main, project, quark, chat: newChat } = yield* setup();
       const { chat: other } = yield* newChat(project.id, "Lease");
       const sent = (yield* SubscriptionRef.get(agents.sent)).length;
-      yield* quark.call(projectsService.addItem, {
+      yield* quark.call(projectsService.addItems, {
         project: project.id,
-        item: { kind: "link", url: "https://example.com/lease", title: "Lease" },
+        items: [{ kind: "link", url: "https://example.com/lease", title: "Lease" }],
       });
       for (const key of [main.key, other.key])
         expect(agents.made.get(key)?.instructions).toContain(
@@ -100,9 +190,9 @@ it.effect(
       const missing = join(quark.dataDir, "missing.pdf");
       expect(
         yield* Effect.flip(
-          quark.call(projectsService.addItem, {
+          quark.call(projectsService.addItems, {
             project: project.id,
-            item: { kind: "file", path: missing },
+            items: [{ kind: "file", path: missing }],
           }),
         ),
       ).toMatchObject({
@@ -263,6 +353,65 @@ it.effect(
     }),
 );
 
+// Fails if a change replaces a list or its rows: Matter sends every window
+// what isn't the value it was, all the chats of every project for one's name.
+it.effect("changes only what changed of what the window draws, as one opened afresh reads it", () =>
+  Effect.gen(function* () {
+    const { chat: newChat, project, quark, store } = yield* setup();
+    const garden = yield* quark.call(projectsService.createProject, {
+      name: "Garden",
+      folder: quark.dataDir,
+      engine: "claude",
+      instructions: "",
+    });
+    const { chat: lease } = yield* newChat(project.id, "Lease");
+    yield* newChat(project.id, "Movers");
+    const { chat: beds } = yield* newChat(garden.id, "Beds");
+    /** The IDs of the rows that aren't the value they were, once `change` is made. */
+    const changed = <E, R>(change: Effect.Effect<unknown, E, R>) =>
+      Effect.gen(function* () {
+        const rows = Effect.map(store, (of) => [...of.projects, ...of.conversations]);
+        const was = new Set<unknown>(yield* rows);
+        yield* change;
+        return (yield* rows).filter((each) => !was.has(each)).map(({ id }) => id);
+      });
+    const keep = (as: "pinned" | null) =>
+      quark.call(projectsService.keep, { item: { kind: "chat", id: lease.id }, as });
+    expect(
+      yield* changed(quark.call(projectsService.renameChat, { chat: lease.id, title: "Deposit" })),
+    ).toEqual([lease.id]);
+    expect(yield* changed(keep("pinned"))).toEqual([lease.id]);
+    expect(yield* changed(keep(null))).toEqual([lease.id]);
+    expect((yield* store).conversations.find(({ id }) => id === lease.id)).not.toHaveProperty(
+      "kept",
+    );
+    const { projects } = yield* store;
+    expect(
+      yield* changed(
+        quark.call(projectsService.moveProject, {
+          project: garden.id,
+          section: null,
+          before: project.id,
+        }),
+      ),
+    ).toEqual([project.id, garden.id]);
+    // Moved, a project is its place alone: what it holds is the value it was.
+    for (const [at, moved] of (yield* store).projects.entries())
+      expect(moved.items).toBe(projects[at]?.items);
+    expect(yield* changed(quark.call(projectsService.deleteChat, { chat: lease.id }))).toEqual([]);
+    const kept = yield* store;
+    yield* quark.restart;
+    expect(yield* store).toEqual(kept);
+    expect(
+      yield* changed(quark.call(projectsService.deleteProject, { project: project.id })),
+    ).toEqual([]);
+    expect((yield* store).conversations.map(({ id }) => id)).toEqual([
+      garden.conversation,
+      beds.id,
+    ]);
+  }),
+);
+
 it.effect(
   "edits a project for an agent in one step: what it leaves out kept, a section by name, the instructions it replaced answered",
   () =>
@@ -401,7 +550,7 @@ it.effect(
           title: control.repeat(CONTEXT_LIMITS.titleChars),
         };
       });
-      for (const item of items) yield* quark.call(projectsService.addItem, { project, item });
+      yield* quark.call(projectsService.addItems, { project, items });
       const gluons = Array.from({ length: GLUONS_PER_PROJECT }, (_, n) => ({
         quark: { id: "code", installation: "i".repeat(128), title: wide.repeat(256) },
         kind: `k${"k".repeat(63)}`,

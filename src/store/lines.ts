@@ -26,7 +26,8 @@ type Found = {
   | { readonly chat?: never; readonly title?: never }
   | { readonly chat: string; readonly title: string }
 );
-type FoundRow = { project: string; agent: string } & (
+/** `lines`: the IDs of those to show, as JSON. */
+type FoundRow = { project: string; lines: string } & (
   | { chat: null; title: null }
   | { chat: string; title: string }
 );
@@ -104,23 +105,35 @@ const findProjects =
       };
     });
 
+/** Where `match` is found, by name or line, newest first: a page from `from`,
+ * each with the IDs of up to five of its lines that match, and one more. */
 function matching(
   q: rows.Prepare,
   match: string,
   { project, from }: { project: string | undefined; from: number },
 ): FoundRow[] {
-  const said =
-    "SELECT l.agent FROM lines l JOIN line_search ON line_search.rowid=l.id WHERE line_search MATCH @match";
+  // One or two letters match most lines there are: the match is walked once, for every place.
+  // `+` reads `shown` as it is: an index made for this one search costs more than it saves.
   return q(
-    `SELECT project, chat, agent, title FROM (
+    `WITH hit AS MATERIALIZED (
+            SELECT l.id, l.agent, l.at FROM line_search CROSS JOIN lines l ON l.id=line_search.rowid
+              WHERE line_search MATCH @match AND (@project IS NULL OR l.project=@project)),
+          place AS MATERIALIZED (
             SELECT c.project, CASE WHEN c.main=1 THEN NULL ELSE c.id END AS chat, c.key AS agent,
-                CASE WHEN c.main=1 THEN NULL ELSE c.name END AS title, c.at AS at
+                CASE WHEN c.main=1 THEN NULL ELSE c.name END AS title, c.at
               FROM conversations c WHERE (
                 (c.main=0 AND c.rowid IN (SELECT rowid FROM chat_search WHERE chat_search MATCH @match))
                 OR (c.main=1 AND c.project IN (SELECT p.id FROM projects p WHERE p.rowid IN (SELECT rowid FROM name_search WHERE name_search MATCH @match)))
-                OR c.key IN (${said}))
-          ) WHERE (@project IS NULL OR project=@project)
-          ORDER BY at DESC, agent LIMIT @limit OFFSET @from`,
+                OR c.key IN (SELECT agent FROM hit))
+                AND (@project IS NULL OR c.project=@project)
+              ORDER BY c.at DESC, c.key LIMIT @limit OFFSET @from),
+          shown AS MATERIALIZED (
+            SELECT id, agent, at FROM hit
+              WHERE agent IN (SELECT agent FROM place ORDER BY at DESC, agent LIMIT ${FOUND_PAGE}))
+          SELECT project, chat, title,
+              (SELECT json_group_array(id) FROM (
+                SELECT id FROM shown WHERE +agent=place.agent ORDER BY at, id LIMIT ${LINES_FOUND})) AS lines
+            FROM place ORDER BY at DESC, agent`,
   ).all({
     match,
     project: project ?? null,
@@ -128,21 +141,25 @@ function matching(
     from,
   }) as FoundRow[];
 }
-/** What `match` found where `place` is, with up to five of its lines there. */
-function shaped(q: rows.Prepare, match: string, place: FoundRow): Found {
+/** The lines of `ids`, by ID, with what `match` found in them marked. */
+function marked(q: rows.Prepare, match: string, ids: readonly number[]) {
+  if (ids.length === 0) return new Map<number, Found["lines"][number]>();
+  // `+` keeps this one walk of the match too, not one for each line.
   const lines = q(
-    `SELECT l.author, snippet(line_search,0,'${MATCH_START}','${MATCH_END}','…',24) AS text
-              FROM lines l JOIN line_search ON line_search.rowid=l.id
-              WHERE l.agent=@agent AND line_search MATCH @match ORDER BY l.at, l.id LIMIT ${LINES_FOUND}`,
-  ).all({ agent: place.agent, match }) as { author: string | null; text: string }[];
-  return {
-    project: place.project,
-    ...placeOf(place),
-    lines: lines.map((line) => ({
-      ...(line.author !== null ? { author: line.author } : {}),
-      text: headOf(line.text, LINE_CHARS),
-    })),
-  };
+    `SELECT l.id, l.author, snippet(line_search,0,'${MATCH_START}','${MATCH_END}','…',24) AS text
+              FROM line_search CROSS JOIN lines l ON l.id=line_search.rowid
+              WHERE line_search MATCH @match AND +line_search.rowid IN (SELECT value FROM json_each(@ids))`,
+  ).all({ match, ids: JSON.stringify(ids) }) as {
+    id: number;
+    author: string | null;
+    text: string;
+  }[];
+  return new Map(
+    lines.map(({ id, author, text }) => [
+      id,
+      { ...(author !== null ? { author } : {}), text: headOf(text, LINE_CHARS) },
+    ]),
+  );
 }
 
 const search =
@@ -152,10 +169,22 @@ const search =
       if (project && !rows.project(q, project))
         return Result.fail(new ProjectNotFound({ id: project }));
       const match = prefixes(query);
-      const places = matching(q, match, { project, from });
+      const found = matching(q, match, { project, from });
+      const places = found
+        .slice(0, FOUND_PAGE)
+        .map((row) => ({ row, ids: JSON.parse(row.lines) as number[] }));
+      const lines = marked(
+        q,
+        match,
+        places.flatMap(({ ids }) => ids),
+      );
       return Result.succeed({
-        found: places.slice(0, FOUND_PAGE).map((place) => shaped(q, match, place)),
-        ...(places.length > FOUND_PAGE ? { next: from + FOUND_PAGE } : {}),
+        found: places.map(({ row, ids }) => ({
+          project: row.project,
+          ...placeOf(row),
+          lines: ids.flatMap((id) => lines.get(id) ?? []),
+        })),
+        ...(found.length > FOUND_PAGE ? { next: from + FOUND_PAGE } : {}),
       });
     }).pipe(Effect.flatMap(Effect.fromResult));
 

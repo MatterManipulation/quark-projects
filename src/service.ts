@@ -13,6 +13,7 @@ import {
   gluonRefSchema,
   gluonsSchema,
   INSTRUCTIONS_CHARS,
+  ITEMS_AT_ONCE,
   idSchema,
   instructionsSchema,
   itemSchema,
@@ -34,7 +35,9 @@ export type Found = (typeof projectsService.search.output.Type)["found"][number]
 // What a caller gives is trimmed as it is read (`given`): names, titles,
 // instructions, a message's words, what to find.
 const words = given(Schema.NonEmptyString, MESSAGE_CHARS);
-const query = given(Schema.NonEmptyString, 200);
+/** What to find, in characters. */
+const QUERY_CHARS = 200;
+const query = given(Schema.NonEmptyString, QUERY_CHARS);
 const projectName = given(projectNameSchema, NAME_CHARS);
 const agentName = given(agentNameSchema, NAME_CHARS);
 const title = given(titleSchema, NAME_CHARS);
@@ -150,10 +153,13 @@ export const projectsService = defineService("workspace", {
     errors: [...storage, E.ProjectDeleting, E.ProjectNotFound],
     input: project,
   },
-  /** A file or link the project's agents are pointed to: the same address again takes its new title. */
-  addItem: {
+  /** Files and links the project's agents are pointed to: the same address again takes its new title. */
+  addItems: {
     errors: [...storage, E.ItemFileMissing, E.ItemLimit, E.ProjectNotFound],
-    input: { ...project, item: givenItemSchema },
+    input: {
+      ...project,
+      items: Schema.Array(givenItemSchema).check(Schema.isMaxLength(ITEMS_AT_ONCE)),
+    },
   },
   removeItem: {
     errors: [...storage, E.ItemGone, E.ProjectNotFound],
@@ -247,6 +253,8 @@ export const projectsService = defineService("workspace", {
 });
 /** The service as its implementation and its window's client see it. */
 const LONGEST = 3_600_000;
+/** How a conversation stands, for an agent (`standsAs`). */
+const state = Schema.optionalKey(Schema.String);
 const foundSchema = Schema.Struct({
   project: Schema.String,
   chat: Schema.optionalKey(Schema.String),
@@ -260,6 +268,7 @@ const writtenSchema = Schema.Struct({
     description:
       "It counts toward the receiver's automatic messages; true: they ran out, so it waits for the person.",
   }),
+  state,
 });
 const editedSchema = Schema.Struct({
   name: Schema.String,
@@ -279,7 +288,7 @@ export const projectTools = defineService("tools", {
     },
     input: {
       name: projectName,
-      mainName: agentName.annotate({
+      mainName: given(agentNameSchema, NAME_CHARS, {
         description: "The main agent's name, as the person chose it.",
       }),
       folder: Schema.String.check(Schema.isMinLength(1))
@@ -291,7 +300,10 @@ export const projectTools = defineService("tools", {
         }),
       ),
       instructions: Schema.optionalKey(
-        instructions.annotate({ description: "A first version of the person's rules for it." }),
+        given(instructionsSchema, INSTRUCTIONS_CHARS, {
+          empty: true,
+          description: "A first version of the person's rules for it.",
+        }),
       ),
     },
   },
@@ -299,7 +311,21 @@ export const projectTools = defineService("tools", {
     errors: [E.ProjectsReadFailed, E.ConversationNotFound, E.ProjectNotFound],
     output: Schema.Union([
       Schema.Struct({
-        projects: Schema.Array(Schema.Struct({ id: idSchema, name: Schema.String })),
+        projects: Schema.Array(
+          Schema.Struct({
+            id: idSchema,
+            name: Schema.String,
+            states: Schema.optionalKey(
+              Schema.Array(
+                Schema.Struct({
+                  chat: Schema.optionalKey(idSchema),
+                  title: Schema.String,
+                  state: Schema.String,
+                }),
+              ),
+            ),
+          }),
+        ),
         next: Schema.optionalKey(Schema.Finite),
       }),
       Schema.Struct({ found: Schema.Array(foundSchema), next: Schema.optionalKey(Schema.Finite) }),
@@ -310,6 +336,7 @@ export const projectTools = defineService("tools", {
             chat: Schema.optionalKey(idSchema),
 
             title: Schema.String,
+            state,
           }),
         ),
         next: Schema.optionalKey(Schema.Finite),
@@ -319,7 +346,7 @@ export const projectTools = defineService("tools", {
       title: "Find projects and conversations",
       read: true,
       description:
-        "Finds projects, a project's conversations as read and message name them, or conversations by their words.",
+        "Finds conversations by their words, a project's, or projects with every known `state`: at work, or needs the person and why. None: at rest, or maybe unknown until read if archived or the person last wrote over a day before Matter started.",
     },
     input: {
       project: Schema.optionalKey(
@@ -328,7 +355,7 @@ export const projectTools = defineService("tools", {
         }),
       ),
       query: Schema.optionalKey(
-        query.annotate({
+        given(Schema.NonEmptyString, QUERY_CHARS, {
           description:
             "Finds conversations whose words start with every word given, across projects or in `project`, with the lines that matched.",
         }),
@@ -345,12 +372,13 @@ export const projectTools = defineService("tools", {
     output: Schema.Struct({
       lines: Schema.Array(Schema.Struct({ from: Schema.String, text: Schema.String })),
       before: Schema.optionalKey(Schema.Finite),
+      state,
     }),
     tool: {
       title: "Read a conversation",
       read: true,
       description:
-        "Reads a project's conversation, newest last, a page of whole messages at a time.",
+        "Reads a project's conversation, newest last, a page of whole messages at a time. `state`: at work, or needs the person and why; none, at rest.",
     },
     input: {
       conversation: conversationRefSchema.annotate({
@@ -442,7 +470,9 @@ export const projectTools = defineService("tools", {
     },
     input: {
       project: idSchema,
-      title: title.annotate({ description: "Its title in the project's sidebar." }),
+      title: given(titleSchema, NAME_CHARS, {
+        description: "Its title in the project's sidebar.",
+      }),
     },
   },
   renameChat: {
@@ -462,14 +492,17 @@ export const projectTools = defineService("tools", {
     input: {
       project: idSchema,
       name: Schema.optionalKey(projectName),
-      mainName: Schema.optionalKey(agentName.annotate({ description: "The main agent's name." })),
+      mainName: Schema.optionalKey(
+        given(agentNameSchema, NAME_CHARS, { description: "The main agent's name." }),
+      ),
       section: Schema.optionalKey(
         Schema.NullOr(sectionName).annotate({
           description: "A section's name, made if new, or null for none.",
         }),
       ),
       instructions: Schema.optionalKey(
-        instructions.annotate({
+        given(instructionsSchema, INSTRUCTIONS_CHARS, {
+          empty: true,
           description:
             "The whole new text, which the person sees in the project's panel at once; the answer's `replaced` holds the old.",
         }),
