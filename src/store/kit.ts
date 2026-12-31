@@ -64,6 +64,28 @@ const drafted = (project: Project) => ({
   gluons: [...project.gluons],
 });
 
+/** Puts `rows` in a draft's `list`, each where it was, a new one last, and
+ * takes out what is `ours` and no longer among them. Field by field: what is
+ * assigned is sent to every window, a list replaced whole as all it holds. */
+const settle = <Row extends { readonly id: string }>(
+  list: Row[],
+  rows: readonly Row[],
+  ours: (row: Row) => boolean,
+) => {
+  const left = new Map(rows.map((row) => [row.id, row]));
+  for (let at = list.length - 1; at >= 0; at--) {
+    const was = list[at];
+    if (!was || !ours(was)) continue;
+    const now = left.get(was.id);
+    if (now) {
+      for (const field of Object.keys(was)) if (!(field in now)) Reflect.deleteProperty(was, field);
+      Object.assign(was, now);
+    } else list.splice(at, 1);
+    left.delete(was.id);
+  }
+  list.push(...left.values());
+};
+
 /** `work`'s value. What SQLite throws, or a row's decoding refuses, fails it
  * as `failed`; anything else thrown is a bug of Projects' own, a defect. */
 const attempt = <A, E>(work: () => A, failed: (cause: unknown) => E): Effect.Effect<A, E> =>
@@ -105,7 +127,7 @@ const publishSections = ({ prepare, read }: Reader, state: State, order: boolean
       sections: rows.sections(prepare),
     }));
     yield* state.change((draft) => {
-      if (now.projects) draft.projects = now.projects.map(drafted);
+      if (now.projects) settle(draft.projects, now.projects.map(drafted), () => true);
       draft.sections = now.sections;
     });
   });
@@ -121,15 +143,8 @@ const publishProject = ({ prepare, read }: Reader, state: State, id: string) =>
       };
     });
     yield* state.change((draft) => {
-      const index = draft.projects.findIndex((each) => each.id === id);
-      if (!now.project) {
-        if (index >= 0) draft.projects.splice(index, 1);
-      } else if (index < 0) draft.projects.push(drafted(now.project));
-      else draft.projects[index] = drafted(now.project);
-      draft.conversations = [
-        ...draft.conversations.filter((each) => each.project !== id),
-        ...now.conversations,
-      ];
+      settle(draft.projects, now.project ? [drafted(now.project)] : [], (each) => each.id === id);
+      settle(draft.conversations, now.conversations, (each) => each.project === id);
       draft.sections = now.sections;
     });
   });
