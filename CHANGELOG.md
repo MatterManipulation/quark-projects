@@ -16,8 +16,6 @@
 
 - Keys chosen for New project work while typing in a message box.
 
-- Deleting a project with many chats takes about a second where it took several, when there are many projects.
-
 - Renaming a project, its main agent or a chat renames its agents everywhere Matter names them at once, closed chats included: another quark's card, the line saying who answered, and what other quarks hear.
 
 - Approval lines keep long file and project names from hiding the change.
@@ -30,6 +28,7 @@
 - Any agent can do what you can in Projects: read every project and conversation, change a project's names, section, instructions, files, links and gluons, write to any chat, and ask to delete. Your agent's mode decides what it asks first; a delete always asks on a card. An agent can't delete the chat or project it is in, or write to its own conversation.
 - A message from an agent shows who wrote it as Matter names them, with Projects beside it, such as `The "Code" quark's agent "Fix the login" via Projects`. One from a project's agent ends with where to answer it, such as `To answer, write to chat c1.` Another quark writing through Projects is named in quotes, `From the "Code" quark.`, so no title reads as a second writer.
 - The delete card reads at a glance: **Delete project “Name”?**, where its files stay, and what work it stops.
+- Deleting a project with many chats takes about a second where it took several, when there are many projects.
 - Agents read a project with `matter_projects_read_project`, which never asks; `matter_projects_message` writes to any conversation and replaces `matter_projects_message_main`.
 - A project's, a chat's and a section's menu has **Rename project…**, **Rename chat…** or **Rename section…** and **Generate name**, which names it with your Quick answers model. While it reads **Naming…**, a rename of your own wins; when no model can answer, the row says why.
 - Threads are gone. Use another chat beside the project’s main conversation for separate work; agents use their own subagents for help.
