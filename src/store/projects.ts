@@ -7,7 +7,6 @@ import * as Schema from "effect/Schema";
 import {
   GluonsInvalid,
   ItemGone,
-  ItemLimit,
   ProjectNotFound,
   ProjectPlaceGone,
   SectionGone,
@@ -212,29 +211,38 @@ const moveSection =
 
 // A project's files and links.
 
-/** Keeps a file or link; the same address again takes its new title. */
-const addItem =
+/** Keeps files and links, the same address again taking its new title.
+ * Answers whether all fit: those that do are kept. */
+const addItems =
   ({ prepare: q, write }: Kit) =>
-  (project: string, item: Item) =>
+  (project: string, items: readonly Item[]) =>
     write(() => {
       if (!rows.project(q, project)) return missing(project);
-      const title = item.title ?? null;
-      const retitled = q("UPDATE items SET title=? WHERE project=? AND kind=? AND address=?").run(
-        title,
-        project,
-        item.kind,
-        addressOf(item),
-      ).changes;
-      if (retitled) return done(undefined, { project });
-      const count = q("SELECT count(*) FROM items WHERE project=?").pluck().get(project) as number;
-      if (count >= ITEMS_PER_PROJECT) return fail(new ItemLimit());
-      q("INSERT INTO items(project,kind,address,title) VALUES(?,?,?,?)").run(
-        project,
-        item.kind,
-        addressOf(item),
-        title,
-      );
-      return done(undefined, { project });
+      let fits = true;
+      for (const item of items) {
+        const title = item.title ?? null;
+        const retitled = q("UPDATE items SET title=? WHERE project=? AND kind=? AND address=?").run(
+          title,
+          project,
+          item.kind,
+          addressOf(item),
+        ).changes;
+        if (retitled) continue;
+        const count = q("SELECT count(*) FROM items WHERE project=?")
+          .pluck()
+          .get(project) as number;
+        if (count >= ITEMS_PER_PROJECT) {
+          fits = false;
+          continue;
+        }
+        q("INSERT INTO items(project,kind,address,title) VALUES(?,?,?,?)").run(
+          project,
+          item.kind,
+          addressOf(item),
+          title,
+        );
+      }
+      return done(fits, { project });
     });
 const removeItem =
   ({ prepare: q, write }: Kit) =>
@@ -284,7 +292,7 @@ export const projectsOf = (kit: Kit) => ({
   deleteProject: deleteProject(kit),
   renameSection: renameSection(kit),
   moveSection: moveSection(kit),
-  addItem: addItem(kit),
+  addItems: addItems(kit),
   removeItem: removeItem(kit),
   changeGluons: changeGluons(kit),
 });

@@ -15,7 +15,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { type Item, type Project, titleOf } from "../src/model.js";
+import { ITEMS_AT_ONCE, type Item, type Project, titleOf } from "../src/model.js";
 import { projectsService } from "../src/service.js";
 import { CloseIcon, FileIcon, LinkIcon } from "./icons.js";
 import { useInTurn } from "./inTurn.js";
@@ -36,22 +36,24 @@ export function ProjectItems({ project, client }: { project: Project; client: Qu
   const here = useHere();
   const [dragging, setDragging] = useState(false);
   const removeItem = useCall(projectsService.removeItem);
-  const addItem = useCall(projectsService.addItem);
+  const addItem = useCall(projectsService.addItems);
   // The link being written, while the person adds one.
   const [link, setLink] = useState<string>();
   // A link was written, or begun, since the panel opened.
   const [wrote, setWrote] = useState(false);
-  // Files dropped together, or a link pasted while one saves, each in turn.
+  // What is added while the last saves waits its turn.
   const adding = useInTurn(addItem);
-  const add = (item: Item) => adding.run({ project: project.id, item });
+  const add = (...items: Item[]) => adding.run({ project: project.id, items });
   // Why a file or link didn't open where it lives, until one does.
   const [unopened, setUnopened] = useState<ProblemWords>();
   // Why a file wasn't taken (a chooser that couldn't open, a file from this
   // device elsewhere), until one is.
   const [untaken, setUntaken] = useState<ProblemWords>();
-  const take = (path: string | null) => {
+  const take = (paths: readonly string[]) => {
     setUntaken(undefined);
-    if (path) void add({ kind: "file", path });
+    // Together: the person may leave the project before the last is kept.
+    if (paths.length > 0)
+      void add(...paths.slice(0, ITEMS_AT_ONCE).map((path): Item => ({ kind: "file", path })));
   };
   const open = (item: Item) =>
     void (item.kind === "file" ? client.openPath(item.path) : client.openExternal(item.url)).then(
@@ -77,7 +79,7 @@ export function ProjectItems({ project, client }: { project: Project; client: Qu
         event.preventDefault();
         setDragging(false);
         if (!here) return setUntaken(FROM_ANOTHER_DEVICE);
-        for (const file of event.dataTransfer.files) take(client.pathOf(file));
+        take([...event.dataTransfer.files].flatMap((file) => client.pathOf(file) ?? []));
       }}
       onPaste={(event) => {
         if ((event.target as HTMLElement).closest("input, textarea")) return;
@@ -93,9 +95,10 @@ export function ProjectItems({ project, client }: { project: Project; client: Qu
           <WaysIn
             adding={addItem.busy}
             pick={() =>
-              void client
-                .pickFile({ title: "A file this project's agents see" })
-                .then(take, (error: unknown) => setUntaken(problemOf(error)))
+              void client.pickFile({ title: "A file this project's agents see" }).then(
+                (path) => take(path ? [path] : []),
+                (error: unknown) => setUntaken(problemOf(error)),
+              )
             }
             writeLink={() => {
               setWrote(true);

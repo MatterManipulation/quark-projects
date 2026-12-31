@@ -22,7 +22,7 @@ import { nameChat, nameProject, nameSection } from "./naming.js";
 import { follow, OPENING_AT_ONCE, openConversation } from "./opening.js";
 import { paletteOf } from "./palette.js";
 import {
-  addItem,
+  addItems,
   createProject,
   deleteProject,
   editProject,
@@ -111,7 +111,7 @@ export default defineQuark({
         setInstructions: ({ project, instructions }) =>
           Effect.asVoid(editProject(project, { instructions })),
         deleteProject: ({ project }) => deleteProject(project),
-        addItem: ({ project, item }) => addItem(project, item),
+        addItems: ({ project, items }) => addItems(project, items),
         removeItem: ({ project, item }) => removeItem(project, item),
         setGluons: ({ project, gluons }) => setGluons(project, gluons),
         continue: ({ conversation }) => continueConversation(conversation),

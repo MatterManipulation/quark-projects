@@ -445,7 +445,7 @@ it.effect(
             ),
             Effect.all([
               store.createChat({ id: "h1", project: made.id, key: "chath1", engine: "claude" }, 2),
-              store.addItem(made.id, { kind: "link", url: "https://example.com/private" }),
+              store.addItems(made.id, [{ kind: "link", url: "https://example.com/private" }]),
               store.changeGluons(made.id, () => Result.succeed([privateGluon])),
               store.index(made.id, "chath1", [
                 {

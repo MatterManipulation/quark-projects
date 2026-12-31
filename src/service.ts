@@ -13,6 +13,7 @@ import {
   gluonRefSchema,
   gluonsSchema,
   INSTRUCTIONS_CHARS,
+  ITEMS_AT_ONCE,
   idSchema,
   instructionsSchema,
   itemSchema,
@@ -152,10 +153,13 @@ export const projectsService = defineService("workspace", {
     errors: [...storage, E.ProjectDeleting, E.ProjectNotFound],
     input: project,
   },
-  /** A file or link the project's agents are pointed to: the same address again takes its new title. */
-  addItem: {
+  /** Files and links the project's agents are pointed to: the same address again takes its new title. */
+  addItems: {
     errors: [...storage, E.ItemFileMissing, E.ItemLimit, E.ProjectNotFound],
-    input: { ...project, item: givenItemSchema },
+    input: {
+      ...project,
+      items: Schema.Array(givenItemSchema).check(Schema.isMaxLength(ITEMS_AT_ONCE)),
+    },
   },
   removeItem: {
     errors: [...storage, E.ItemGone, E.ProjectNotFound],
