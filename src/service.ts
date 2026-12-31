@@ -249,6 +249,8 @@ export const projectsService = defineService("workspace", {
 });
 /** The service as its implementation and its window's client see it. */
 const LONGEST = 3_600_000;
+/** How a conversation stands, for an agent (`standsAs`). */
+const state = Schema.optionalKey(Schema.String);
 const foundSchema = Schema.Struct({
   project: Schema.String,
   chat: Schema.optionalKey(Schema.String),
@@ -262,6 +264,7 @@ const writtenSchema = Schema.Struct({
     description:
       "It counts toward the receiver's automatic messages; true: they ran out, so it waits for the person.",
   }),
+  state,
 });
 const editedSchema = Schema.Struct({
   name: Schema.String,
@@ -304,7 +307,21 @@ export const projectTools = defineService("tools", {
     errors: [E.ProjectsReadFailed, E.ConversationNotFound, E.ProjectNotFound],
     output: Schema.Union([
       Schema.Struct({
-        projects: Schema.Array(Schema.Struct({ id: idSchema, name: Schema.String })),
+        projects: Schema.Array(
+          Schema.Struct({
+            id: idSchema,
+            name: Schema.String,
+            states: Schema.optionalKey(
+              Schema.Array(
+                Schema.Struct({
+                  chat: Schema.optionalKey(idSchema),
+                  title: Schema.String,
+                  state: Schema.String,
+                }),
+              ),
+            ),
+          }),
+        ),
         next: Schema.optionalKey(Schema.Finite),
       }),
       Schema.Struct({ found: Schema.Array(foundSchema), next: Schema.optionalKey(Schema.Finite) }),
@@ -315,6 +332,7 @@ export const projectTools = defineService("tools", {
             chat: Schema.optionalKey(idSchema),
 
             title: Schema.String,
+            state,
           }),
         ),
         next: Schema.optionalKey(Schema.Finite),
@@ -324,7 +342,7 @@ export const projectTools = defineService("tools", {
       title: "Find projects and conversations",
       read: true,
       description:
-        "Finds projects, a project's conversations as read and message name them, or conversations by their words.",
+        "Finds conversations by their words, a project's, or projects with every known `state`: at work, or needs the person and why. None: at rest, or maybe unknown until read if archived or the person last wrote over a day before Matter started.",
     },
     input: {
       project: Schema.optionalKey(
@@ -350,12 +368,13 @@ export const projectTools = defineService("tools", {
     output: Schema.Struct({
       lines: Schema.Array(Schema.Struct({ from: Schema.String, text: Schema.String })),
       before: Schema.optionalKey(Schema.Finite),
+      state,
     }),
     tool: {
       title: "Read a conversation",
       read: true,
       description:
-        "Reads a project's conversation, newest last, a page of whole messages at a time.",
+        "Reads a project's conversation, newest last, a page of whole messages at a time. `state`: at work, or needs the person and why; none, at rest.",
     },
     input: {
       conversation: conversationRefSchema.annotate({

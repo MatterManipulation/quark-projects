@@ -33,6 +33,7 @@
 - Saved data from another format number is refused without conversion, with its data left as it is. For SQLite, an empty file or an unnumbered database with no schema objects at all starts as a new store. Remove the quark with **Also delete its data** selected, then install it again to start with empty data.
 
 - Any agent can do what you can in Projects: read every project and conversation, change a project's names, section, instructions, files, links and gluons, write to any chat, and ask to delete. Your agent's mode decides what it asks first; a delete always asks on a card. An agent can't delete the chat or project it is in, or write to its own conversation.
+- Agents see which conversations work or need you, and why, as they list projects or read a conversation.
 - A message from an agent shows who wrote it as Matter names them, with Projects beside it, such as `The "Code" quark's agent "Fix the login" via Projects`. One from a project's agent ends with where to answer it, such as `To answer, write to chat c1.` Another quark writing through Projects is named in quotes, `From the "Code" quark.`, so no title reads as a second writer.
 - The delete card reads at a glance: **Delete project “Name”?**, where its files stay, and what work it stops.
 - Deleting a project with many chats takes about a second where it took several, when there are many projects.

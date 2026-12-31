@@ -13,8 +13,8 @@ import { DeletionChanged, MessageTooLong } from "./errors.js";
 import { PROJECT_GLUON } from "./gluons.js";
 import { readPage, transcript } from "./journals.js";
 import { addressed, message } from "./messages.js";
-import { addressOf, titleOf } from "./model.js";
-import { keyOf, mainName, openConversation, senderOf } from "./opening.js";
+import { addressOf, type Conversation, titleOf } from "./model.js";
+import { keyOf, openConversation, senderOf } from "./opening.js";
 import {
   addGluon,
   addItem,
@@ -27,6 +27,7 @@ import {
 import { Roster } from "./roster.js";
 import { unmarked } from "./search.js";
 import { projectTools } from "./service.js";
+import { PAUSED_WORDS, standsAs } from "./states.js";
 import { type Owner, Store } from "./store.js";
 
 const PAGE = 50;
@@ -50,6 +51,15 @@ export function readAnswer(
     : Effect.succeed(answer);
 }
 
+/** How each conversation stands now, as an answer says it. */
+const standings = Effect.gen(function* () {
+  const { agents } = yield* (yield* Roster).live.get;
+  return (each: Pick<Conversation, "key" | "paused">) => {
+    const state = standsAs(each, agents[each.key]);
+    return state === undefined ? {} : { state };
+  };
+});
+
 /** What was said in a conversation, oldest first, from its agent's journal. */
 const said = Effect.fn(function* (owner: Owner) {
   yield* openConversation(owner.conversation);
@@ -57,17 +67,41 @@ const said = Effect.fn(function* (owner: Owner) {
   return transcript(journal?.entries ?? [], yield* senderOf(owner));
 });
 
+/** Every project, a page from `from`, each with its conversations that have a state. */
+const projectsFrom = Effect.fn(function* (from: number) {
+  const store = yield* Store;
+  const { projects, ...rest } = yield* store.findProjects(from);
+  const { conversations } = yield* store.state.get;
+  const stands = yield* standings;
+  return {
+    projects: projects.map((project) => {
+      const states = conversations.flatMap((each) => {
+        const { state } = each.project === project.id ? stands(each) : {};
+        if (state === undefined) return [];
+        return [{ ...(each.kind === "chat" ? { chat: each.id } : {}), title: each.name, state }];
+      });
+      return { ...project, ...(states.length ? { states } : {}) };
+    }),
+    ...rest,
+  };
+});
+
 /** A project's conversations, its main one first, then its chats, newest first, a page from `from`. */
 const conversationsOf = Effect.fn(function* (id: string, from: number) {
   const store = yield* Store;
   const project = yield* store.project(id);
-  const main = { project: id, title: yield* mainName(project) };
+  const main = yield* store.conversation(project.conversation);
   const newest = <T extends { at: number }>(list: T[]) => list.sort((a, b) => b.at - a.at);
   const chats = newest((yield* store.conversationsOf(id)).filter((each) => each.kind === "chat"));
-  const listed = [main, ...chats.map((chat) => ({ chat: chat.id, title: chat.name }))];
+  const listed = [main, ...chats];
   const page = listed.slice(from, from + PAGE);
+  const stands = yield* standings;
   return {
-    conversations: page,
+    conversations: page.map((each) => ({
+      ...(each.kind === "main" ? { project: id } : { chat: each.id }),
+      title: each.name,
+      ...stands(each),
+    })),
     ...(from + page.length < listed.length ? { next: from + page.length } : {}),
   };
 });
@@ -187,7 +221,7 @@ export const projectToolHandlers = implement(
       const store = yield* Store;
       if (query === undefined)
         return project === undefined
-          ? yield* store.findProjects(from)
+          ? yield* projectsFrom(from)
           : yield* conversationsOf(project, from);
       const { found, next } = yield* store.search(query, { ...(project ? { project } : {}), from });
       return {
@@ -202,7 +236,10 @@ export const projectToolHandlers = implement(
       };
     }),
     read: Effect.fn(function* ({ conversation, before }) {
-      return yield* readAnswer(yield* said(yield* addressed(conversation)), before);
+      const owner = yield* addressed(conversation);
+      const page = yield* readAnswer(yield* said(owner), before);
+      const kept = yield* (yield* Store).conversation(owner.conversation.id);
+      return { ...page, ...(yield* standings)(kept) };
     }),
     readProject: ({ project, from }) =>
       Effect.map(readProject(project), (whole) => projectPage(whole, from)),
@@ -240,7 +277,7 @@ export const projectToolHandlers = implement(
       const { within, project, written } = yield* message(yield* whoIs, to, text);
       // The project written to shows under the call, but to one of its own agents.
       if (!within) yield* Call.attach({ gluon: { kind: PROJECT_GLUON, id: project } });
-      return written;
+      return { ...written, ...(written.held ? { state: PAUSED_WORDS } : {}) };
     }),
   },
   { describe: projectToolLines },

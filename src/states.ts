@@ -142,6 +142,25 @@ function failedWords(agent: AgentLive | undefined): string {
   return (cause && FAILED_WORDS.get(cause)) || DIDNT_FINISH;
 }
 
+/** A pause, for an agent to act on. */
+export const PAUSED_WORDS =
+  "needs the person: paused. What was written to it waits for their Continue";
+/** How a conversation stands, for an agent to act on: in the sidebar's words,
+ * saying whether it waits on the person; none at rest, or while Projects
+ * hasn't opened its agent this run. */
+export function standsAs(
+  conversation: Omit<Standable, "key">,
+  agent: AgentLive | undefined,
+): string | undefined {
+  const standing = conversationStanding(conversation, agent);
+  if (standing === "idle") return undefined;
+  if (standing === "failed") return `needs the person: failed. ${failedWords(agent)}`;
+  if (standing === "paused") return PAUSED_WORDS;
+  if (standing === "waiting") return "waiting on its own subagents or tasks";
+  const words = STANDING_WORDS[standing].toLowerCase();
+  return asksPerson(standing) ? `needs the person: ${words}` : words;
+}
+
 /** What a row says at a glance: how its conversation stands, since when,
  * and a finish the person hasn't looked at. */
 export type Glance =
