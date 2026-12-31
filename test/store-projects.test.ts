@@ -412,13 +412,13 @@ it.effect("keeps what an edit leaves out, and says which instructions it replace
       mainName: "Mira",
       section: { id: "s1", name: "Work" },
     });
-    expect(yield* store.editProject("p1", { instructions: "Metric units." })).toBe(
-      "Keep costs under 2000.",
-    );
-    expect(yield* store.editProject("p1", { name: "Loft" })).toBeUndefined();
-    expect(yield* store.editProject("p1", { instructions: "Metric units." })).toBeUndefined();
-    expect(yield* store.editProject("p1", { instructions: "Ask first." })).toBe("Metric units.");
-    expect(yield* store.editProject("p1", { instructions: "" })).toBe("Ask first.");
+    const replaced = (edit: Parameters<typeof store.editProject>[1]) =>
+      Effect.map(store.editProject("p1", edit), (answer) => answer.replaced);
+    expect(yield* replaced({ instructions: "Metric units." })).toBe("Keep costs under 2000.");
+    expect(yield* replaced({ name: "Loft" })).toBeUndefined();
+    expect(yield* replaced({ instructions: "Metric units." })).toBeUndefined();
+    expect(yield* replaced({ instructions: "Ask first." })).toBe("Metric units.");
+    expect(yield* replaced({ instructions: "" })).toBe("Ask first.");
     expect(yield* store.project("p1")).toMatchObject({
       name: "Loft",
       section: "s1",
