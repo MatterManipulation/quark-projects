@@ -10,6 +10,8 @@
 
 - Agents can start a chat in a project under a title, and rename a chat. An agent creating a project can leave its agent out, as New project's Your default does.
 
+- **Find** draws at most 50 chats by their names, those pinned and then the newest, and says how many there are: with hundreds of chats the first letter no longer stutters.
+
 - A project held in a conversation shows only its main agent's latest answer under Matter's card, nothing before there is one. Beside the conversation, it is its main conversation, with its message box.
 
 - Open a project’s, chat’s, section’s or folder’s actions with its options button, a right click, or Menu or Shift+F10 while it is focused. **Move to section** opens the sections beside the menu; **New section…** asks for a name. Project and chat rows stay in place as their buttons appear.

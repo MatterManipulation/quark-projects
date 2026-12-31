@@ -524,6 +524,32 @@ test("a search that found more than it shows says so, and how to narrow it", asy
   );
 });
 
+// Fails if a letter most names hold draws every one of them, or the ones left
+// out are those the person would look for first.
+test("a search many chats' names hold draws fifty: those pinned, then the newest, and says how to narrow it", async () => {
+  const drafts = Array.from({ length: 60 }, (_, at) =>
+    chatOf(`d${at}`, `Draft ${at}`, at, {
+      ...(at === 0 ? { kept: { as: "pinned" as const, at: 1 } } : {}),
+      ...(at === 59 ? { kept: { as: "archived" as const, at: 99 } } : {}),
+    }),
+  );
+  const names = () => under("Found").map((each) => each.replace(" Apartment", ""));
+  const hint = "Only 50 of the 60 chats named so: add a word to narrow.";
+  const shown = (conversations: typeof drafts) =>
+    draw(
+      { find: "draft" },
+      { store: { ...store, conversations: [...store.conversations, ...conversations] } },
+    );
+  await shown(drafts);
+  // In the order they're always listed: the pinned one, though the oldest, and the newest at rest.
+  expect(names()).toEqual(["Draft 0", ...drafts.slice(10, 59).map(({ name }) => name)]);
+  expect(all("status", "").map((each) => each.textContent)).toContain(hint);
+  // Fifty and fewer are all there, as they were.
+  await shown(drafts.slice(10));
+  expect(names()).toEqual(drafts.slice(10).map(({ name }) => name));
+  expect(sidebar().textContent).not.toContain("add a word");
+});
+
 test("a chat found by its title and journal lines appears once", async () => {
   found.push(
     { project: "p1", chat: "h1", lines: [{ text: "Kitchen costs" }] },
