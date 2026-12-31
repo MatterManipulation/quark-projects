@@ -16,8 +16,6 @@
 
 - Keys chosen for New project work while typing in a message box.
 
-- **Find** answers the first letters you type several times sooner when there is much to search, and agents' calls to Projects wait less while it looks.
-
 - Renaming a project, its main agent or a chat renames its agents everywhere Matter names them at once, closed chats included: another quark's card, the line saying who answered, and what other quarks hear.
 
 - Approval lines keep long file and project names from hiding the change.
@@ -25,6 +23,7 @@
 
 - Approval lines resolve sections as moves do and list the changed fields when an edit changes several.
 - Approval lines name what each changing tool will do before it runs.
+- **Find** answers the first letters you type several times sooner when there is much to search, and agents' calls to Projects wait less while it looks.
 - Saved data from another format number is refused without conversion, with its data left as it is. For SQLite, an empty file or an unnumbered database with no schema objects at all starts as a new store. Remove the quark with **Also delete its data** selected, then install it again to start with empty data.
 
 - Any agent can do what you can in Projects: read every project and conversation, change a project's names, section, instructions, files, links and gluons, write to any chat, and ask to delete. Your agent's mode decides what it asks first; a delete always asks on a card. An agent can't delete the chat or project it is in, or write to its own conversation.
