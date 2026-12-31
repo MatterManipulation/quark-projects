@@ -105,18 +105,19 @@ const findProjects =
       };
     });
 
-/** Where `match` is found, by name or line, newest first: a page from `from`
- * and one more, each with the IDs of up to five of its lines that match. */
+/** Where `match` is found, by name or line, newest first: a page from `from`,
+ * each with the IDs of up to five of its lines that match, and one more. */
 function matching(
   q: rows.Prepare,
   match: string,
   { project, from }: { project: string | undefined; from: number },
 ): FoundRow[] {
   // One or two letters match most lines there are: the match is walked once, for every place.
+  // `+` reads `shown` as it is: an index made for this one search costs more than it saves.
   return q(
     `WITH hit AS MATERIALIZED (
-            SELECT l.id, l.agent FROM line_search CROSS JOIN lines l ON l.id=line_search.rowid
-              WHERE line_search MATCH @match),
+            SELECT l.id, l.agent, l.at FROM line_search CROSS JOIN lines l ON l.id=line_search.rowid
+              WHERE line_search MATCH @match AND (@project IS NULL OR l.project=@project)),
           place AS MATERIALIZED (
             SELECT c.project, CASE WHEN c.main=1 THEN NULL ELSE c.id END AS chat, c.key AS agent,
                 CASE WHEN c.main=1 THEN NULL ELSE c.name END AS title, c.at
@@ -125,11 +126,13 @@ function matching(
                 OR (c.main=1 AND c.project IN (SELECT p.id FROM projects p WHERE p.rowid IN (SELECT rowid FROM name_search WHERE name_search MATCH @match)))
                 OR c.key IN (SELECT agent FROM hit))
                 AND (@project IS NULL OR c.project=@project)
-              ORDER BY c.at DESC, c.key LIMIT @limit OFFSET @from)
+              ORDER BY c.at DESC, c.key LIMIT @limit OFFSET @from),
+          shown AS MATERIALIZED (
+            SELECT id, agent, at FROM hit
+              WHERE agent IN (SELECT agent FROM place ORDER BY at DESC, agent LIMIT ${FOUND_PAGE}))
           SELECT project, chat, title,
               (SELECT json_group_array(id) FROM (
-                SELECT id FROM lines WHERE agent=place.agent AND id IN (SELECT id FROM hit)
-                  ORDER BY at, id LIMIT ${LINES_FOUND})) AS lines
+                SELECT id FROM shown WHERE +agent=place.agent ORDER BY at, id LIMIT ${LINES_FOUND})) AS lines
             FROM place ORDER BY at DESC, agent`,
   ).all({
     match,
@@ -140,6 +143,7 @@ function matching(
 }
 /** The lines of `ids`, by ID, with what `match` found in them marked. */
 function marked(q: rows.Prepare, match: string, ids: readonly number[]) {
+  if (ids.length === 0) return new Map<number, Found["lines"][number]>();
   // `+` keeps this one walk of the match too, not one for each line.
   const lines = q(
     `SELECT l.id, l.author, snippet(line_search,0,'${MATCH_START}','${MATCH_END}','…',24) AS text
