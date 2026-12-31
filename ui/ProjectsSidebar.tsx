@@ -21,8 +21,8 @@ import {
   useEffectEvent,
   useState,
 } from "react";
-import type { Project, Store } from "../src/model.js";
-import { projectGroups } from "../src/rail.js";
+import type { Chat, Project, Store } from "../src/model.js";
+import { projectGroups, railOf } from "../src/rail.js";
 import { matchParts } from "../src/search.js";
 import { type Found, type LiveState, projectsService } from "../src/service.js";
 import { projectStanding } from "../src/states.js";
@@ -607,24 +607,36 @@ interface Result {
   chat?: string;
   line?: string;
 }
+/** The most chats a search draws by their names: a letter is in most of them. */
+const CHATS_NAMED = 50;
 /** A search's rows: names and titles that hold it at once, then the
- * conversations whose lines hold it, each once. */
-function resultsOf(store: Store, needle: string, found: readonly Found[]): Result[] {
+ * conversations whose lines hold it, each once. Of more than `CHATS_NAMED`
+ * chats `named` so, the first of a rail stay: pinned, then newest; the rest
+ * are left out of what was `found` too, which answers names as well. */
+function resultsOf(store: Store, needle: string, found: readonly Found[]) {
   const named = (name: string) => name.toLocaleLowerCase().includes(needle);
+  const chats = store.conversations.filter(
+    (each): each is Chat => each.kind === "chat" && named(each.name),
+  );
+  const rail = railOf(chats);
+  const cut = new Set<string | undefined>(
+    [...rail.rows, ...rail.archived].slice(CHATS_NAMED).map(({ chat }) => chat.id),
+  );
   const rows: Result[] = [
     ...store.projects.filter((project) => named(project.name)).map(({ id }) => ({ project: id })),
-    ...store.conversations
-      .filter((each) => each.kind === "chat" && named(each.name))
-      .map(({ id, project }) => ({ project, chat: id })),
+    ...chats.filter((each) => !cut.has(each.id)).map(({ id, project }) => ({ project, chat: id })),
   ];
   for (const each of found)
-    if (!rows.some((row) => row.project === each.project && row.chat === each.chat))
+    if (
+      !cut.has(each.chat) &&
+      !rows.some((row) => row.project === each.project && row.chat === each.chat)
+    )
       rows.push({
         project: each.project,
         ...(each.chat ? { chat: each.chat } : {}),
         ...(each.lines[0] ? { line: each.lines[0].text } : {}),
       });
-  return rows;
+  return { rows, named: chats.length };
 }
 
 /** A search's results, each opening where it was said. */
@@ -646,7 +658,11 @@ function Results({
 }) {
   if (found.kind === "failed")
     return <ProblemNotice className="projects-sidebar-problem" problem={found.problem} />;
-  const rows = resultsOf(store, needle, found.kind === "ready" ? found.value.found : []);
+  const { rows, named: chats } = resultsOf(
+    store,
+    needle,
+    found.kind === "ready" ? found.value.found : [],
+  );
   if (!rows.length && named && found.kind === "ready") return null;
   if (!rows.length)
     return (
@@ -654,6 +670,10 @@ function Results({
         {found.kind === "ready" ? "No matches." : "Looking…"}
       </p>
     );
+  const hints = [
+    chats > CHATS_NAMED && `Only ${CHATS_NAMED} of the ${chats} chats named so`,
+    found.kind === "ready" && found.value.more && "Only the newest ten that said it",
+  ];
   return (
     <>
       <ul className="projects-list projects-results" aria-label="Found">
@@ -667,10 +687,13 @@ function Results({
           />
         ))}
       </ul>
-      {found.kind === "ready" && found.value.more && (
-        <p className="projects-hint" role="status">
-          Only the newest ten that said it: add a word to narrow.
-        </p>
+      {hints.map(
+        (hint) =>
+          hint && (
+            <p key={hint} className="projects-hint" role="status">
+              {hint}: add a word to narrow.
+            </p>
+          ),
       )}
     </>
   );
