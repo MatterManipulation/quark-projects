@@ -8,6 +8,7 @@ import {
   needsYou,
   projectGlance,
   projectStanding,
+  standsAs,
 } from "../src/states.js";
 
 const atRest: AgentStatus = {
@@ -45,6 +46,18 @@ it("says how a conversation stands: failed first, then what waits on the person,
   expect(conversationStanding(resting, stands("failed"))).toBe("failed");
   expect(conversationStanding(resting, stands("approval", { failure: { message: "Gone" } }))).toBe(
     "failed",
+  );
+});
+
+it("tells an agent whether a conversation waits on the person or on its own work", () => {
+  const resting = { paused: false };
+  expect(standsAs(resting, { status: atRest })).toBeUndefined();
+  expect(standsAs(resting, stands("working"))).toBe("working");
+  expect(standsAs(resting, stands("waiting"))).toBe("waiting on its own subagents or tasks");
+  expect(standsAs(resting, stands("plan"))).toBe("plan ready");
+  expect(standsAs(resting, stands("approval"))).toBe("needs the person: pending approval");
+  expect(standsAs(resting, { problem: { message: "Gone", guidance: "Try again" } })).toBe(
+    "needs the person: failed. Gone · Try again",
   );
 });
 

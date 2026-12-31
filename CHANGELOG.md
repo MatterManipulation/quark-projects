@@ -6,6 +6,7 @@
 - **New project** offers Antigravity, which can't start a new chat from an earlier point. A chat whose agent refused its tools says **Tools refused · Choose another agent**.
 - A project’s folder accepts `~/…`, as Code’s does. A missing folder is refused with its expanded path.
 - A chat's row says how its agent stands in Matter's words, as T3 Code's threads do: Pending approval, Awaiting input or Needs setup where Needs you was, Paused while what reached it waits for Continue, Connecting, Plan ready, and Waiting, with a still sign and its time, while its agent waits on its own subagents or tasks. A folded section's or archive's dot and a held project's line say the same.
+- Agents see which conversations work or need you, and why, as they list projects or read a conversation.
 - An agent's project creation refuses an unavailable engine before making a project or main agent. Its approval line names the project once when it shares its main agent's name.
 
 - Agents can start a chat in a project under a title, and rename a chat. An agent creating a project can leave its agent out, as New project's Your default does.
