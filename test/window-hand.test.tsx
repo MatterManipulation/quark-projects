@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // In the hand a window is its list, the page over it and the project's own page over that.
 import type { QuarkClient } from "@matter/sdk/window";
+import { act } from "react";
 import { expect, test, vi } from "vitest";
 import {
   all,
@@ -38,6 +39,8 @@ const seeds = {
 };
 /** What the page's "…" holds, the first; the project's own page's is the second. */
 const more = (at: 0 | 1) => all("region", "More")[at] as Element;
+/** A confirm takes no yes for its first 0.6 s on a phone: a second tap can't answer it. */
+const armed = () => act(() => new Promise<void>((done) => setTimeout(done, 700)));
 /** The project's own page. */
 const home = (name: string) => all("region", name).at(-1) as Element;
 
@@ -94,6 +97,7 @@ test("a chat's name is its window's, said once, and its page offers what its row
   await click(button("Rename", one("dialog")));
   await click(button("Archive", more(0)));
   await click(button("Delete chat…", more(0)));
+  await armed();
   await click(button("Delete", one("dialog")));
   expect(requested).toEqual([
     ["renameChat", { chat: "h2", title: "Seeds to buy" }],
