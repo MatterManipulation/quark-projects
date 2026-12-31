@@ -534,7 +534,12 @@ test("a search many chats' names hold draws fifty: those pinned, then the newest
     }),
   );
   const names = () => under("Found").map((each) => each.replace(" Apartment", ""));
-  const hint = "Only 50 of the 60 chats named so: add a word to narrow.";
+  const hints = () => all("status", "", sidebar()).map((each) => each.textContent);
+  const most = "Only the newest ten that said it: add a word to narrow.";
+  // The search answers the newest by title too, the archived one left out among them.
+  for (const { id } of drafts.slice(50).reverse())
+    found.push({ project: "p1", chat: id, lines: [{ text: "Draft" }] });
+  finding.more = true;
   const shown = (conversations: typeof drafts) =>
     draw(
       { find: "draft" },
@@ -543,11 +548,11 @@ test("a search many chats' names hold draws fifty: those pinned, then the newest
   await shown(drafts);
   // In the order they're always listed: the pinned one, though the oldest, and the newest at rest.
   expect(names()).toEqual(["Draft 0", ...drafts.slice(10, 59).map(({ name }) => name)]);
-  expect(all("status", "").map((each) => each.textContent)).toContain(hint);
+  expect(hints()).toEqual(["Only 50 of the 60 chats named so: add a word to narrow.", most]);
   // Fifty and fewer are all there, as they were.
   await shown(drafts.slice(10));
   expect(names()).toEqual(drafts.slice(10).map(({ name }) => name));
-  expect(sidebar().textContent).not.toContain("add a word");
+  expect(hints()).toEqual([most]);
 });
 
 test("a chat found by its title and journal lines appears once", async () => {
