@@ -4,6 +4,7 @@ import Database from "better-sqlite3";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as TestClock from "effect/testing/TestClock";
 import { projectsService, projectTools } from "../src/service.js";
 import { setup } from "./harness.js";
 import { failure } from "./scripted-agents.js";
@@ -167,6 +168,26 @@ it.effect("lets go of each agent of a project as it goes, before Projects stops"
       expect(yield* agents.handles(key, (count) => count > 0)).toBe(1);
     yield* quark.call(projectsService.deleteProject, { project: project.id });
     for (const key of [main.key, chat.key]) expect(yield* agents.handles(key, () => true)).toBe(0);
+  }),
+);
+
+// Fails if each closed chat reads the list again: it reads the record of every
+// agent of every project, so a project of many chats took seconds to go.
+it.effect("deletes a project of closed chats reading Matter's list of agents once", () =>
+  Effect.gen(function* () {
+    const { agents, chat: newChat, main, project, quark } = yield* setup();
+    const keys = [main.key];
+    for (const title of ["Lease", "Deposit", "Keys"])
+      keys.push((yield* newChat(project.id, title)).chat.key);
+    // Started again a day later, Projects opens none of them.
+    yield* TestClock.adjust("25 hours");
+    yield* quark.restart;
+    yield* agents.handles(main.key, (count) => count === 0);
+    const before = agents.listed.length;
+    yield* quark.call(projectsService.deleteProject, { project: project.id });
+    expect(agents.listed.slice(before)).toHaveLength(1);
+    expect(agents.deleted.toSorted()).toEqual(keys.toSorted());
+    expect(agents.made.size).toBe(0);
   }),
 );
 

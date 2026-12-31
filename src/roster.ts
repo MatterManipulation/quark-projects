@@ -291,7 +291,11 @@ const open = (
  * gone or failed. One Matter never made has no record to delete. From then
  * nothing opens it again: its entry stays, refusing, until whoever removed it
  * has deleted its row and forgets it, so nothing makes it anew in between. */
-const remove = (run: Run, key: string) =>
+const removeOne = <E, R>(
+  run: Run,
+  key: string,
+  recorded: Effect.Effect<readonly { key: string; descriptor: AgentDescriptor }[], E, R>,
+) =>
   Effect.gen(function* () {
     const entry = yield* hold(run, key);
     if (!entry) return;
@@ -302,7 +306,7 @@ const remove = (run: Run, key: string) =>
           if (removed) return;
           if (opened) yield* opened.agent.delete();
           else {
-            const record = (yield* Agents.list).find((each) => each.key === key);
+            const record = (yield* recorded).find((each) => each.key === key);
             if (record)
               yield* Effect.scoped(
                 Effect.flatMap(Agents.open({ ...record.descriptor, key }), (agent) =>
@@ -317,6 +321,14 @@ const remove = (run: Run, key: string) =>
         }),
       ),
     );
+  });
+
+/** Deletes the agents under `keys`, one after another. Matter's list, which
+ * reads the record of every agent of every project, is read once for them all. */
+const remove = (run: Run, keys: readonly string[]) =>
+  Effect.gen(function* () {
+    const recorded = yield* Effect.cached(Agents.list);
+    for (const key of keys) yield* removeOne(run, key, recorded);
   });
 
 /** Matter's record of an agent Projects hasn't open takes what `describe`
@@ -447,7 +459,7 @@ const make = Effect.gen(function* () {
       key: string,
       describe: Effect.Effect<AgentDescriptor | undefined, E, R>,
     ) => retold(run, key, describe),
-    remove: (key: string) => remove(run, key),
+    remove: (keys: readonly string[]) => remove(run, keys),
     forget: (key: string) => forget(run, key),
     /** Whether the project is being deleted: it opens and starts no agent until it's gone. */
     /** Whether a project or a chat is being deleted: nothing of it opens or starts until it's gone. */

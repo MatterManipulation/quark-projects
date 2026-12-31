@@ -79,7 +79,7 @@ export const deleteChat = Effect.fn(function* (id: string) {
     new ChatDeleting(),
     Effect.uninterruptible(
       Effect.gen(function* () {
-        yield* roster.remove(chat.key);
+        yield* roster.remove([chat.key]);
         yield* store.deleteChat(id);
         yield* roster.forget(chat.key);
       }),
