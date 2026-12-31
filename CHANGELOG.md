@@ -18,7 +18,7 @@
 
 - Renaming a project, its main agent or a chat renames its agents everywhere Matter names them at once, closed chats included: another quark's card, the line saying who answered, and what other quarks hear.
 
-- Moving a project to another section, or saving its Edit form unchanged, no longer reads each of its closed chats again.
+- Moving a project to another section no longer reads each of its closed chats again.
 - Approval lines keep long file and project names from hiding the change.
 - Refusing a different numbered store format leaves its data untouched and adds no files when it was cleanly closed. A nonempty `-wal` is read by SQLite, which may rebuild its `-shm` index.
 

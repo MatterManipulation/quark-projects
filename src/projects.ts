@@ -101,8 +101,8 @@ export const moveProject = Effect.fn(function* (
 
 /** Edits a project, in one step, whoever asks: what `edit` leaves out stays,
  * and a section by name is made if there is none. Its agents take new names
- * and instructions before their next prompt (`retell`); moved alone, or saved
- * as it was, it leaves them be.
+ * and instructions before their next prompt (`retell`); a new section
+ * alone leaves them be.
  * Answers the instructions it replaced, when it did. */
 export const editProject = Effect.fn(function* (
   id: string,
