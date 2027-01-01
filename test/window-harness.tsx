@@ -13,7 +13,15 @@ import {
   testWindowPort,
 } from "@matter/testing";
 import type { AgentConversationProps, WindowActions, WindowDock, WindowLocation } from "@matter/ui";
-import { act, type ComponentProps, type JSX, Suspense, useEffect, useState } from "react";
+import {
+  act,
+  type ComponentProps,
+  type JSX,
+  Suspense,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, vi } from "vitest";
 import { ProjectsWriteFailed } from "../public/errors.js";
@@ -29,11 +37,41 @@ import { pageStarts, type Shown } from "../ui/ProjectsWindow.js";
 /** Matter draws an agent's conversation and tests it; Projects' part is what it
  * hands Matter, kept here by agent key, with the quark's own lines drawn. */
 const hoisted = vi.hoisted(
-  (): { handed: Map<string, AgentConversationProps>; picks: number[] } => ({
+  (): {
+    handed: Map<string, AgentConversationProps>;
+    picks: number[];
+    box: { open: boolean; changed: Set<() => void> };
+  } => ({
     picks: [],
     handed: new Map(),
+    box: { open: true, changed: new Set() },
   }),
 );
+/** Matter's message box, off until its conversation is read, holding its words itself. */
+function MessageBox({ name }: { name: string }) {
+  const [words, setWords] = useState("");
+  const open = useSyncExternalStore(
+    (changed) => {
+      hoisted.box.changed.add(changed);
+      return () => hoisted.box.changed.delete(changed);
+    },
+    () => hoisted.box.open,
+  );
+  return (
+    <textarea
+      aria-label={`Message ${name}`}
+      disabled={!open}
+      value={words}
+      onChange={(event) => setWords(event.target.value)}
+    />
+  );
+}
+/** Whether the message boxes take words yet; until the test ends. */
+export const boxesOpen = (open: boolean) =>
+  act(async () => {
+    hoisted.box.open = open;
+    for (const changed of hoisted.box.changed) changed();
+  });
 /** The engines Matter offers a new project, as `engines` answers them. */
 export const engines: { offered: OfferedEngine[] } = {
   offered: [
@@ -103,6 +141,7 @@ vi.mock("@matter/ui", async (importActual) => {
         <section aria-label={`Conversation ${props.agent.key}`}>
           {props.agent.mark}
           {props.notices}
+          <MessageBox name={props.agent.key} />
         </section>
       );
     },
@@ -482,6 +521,7 @@ beforeEach(() => {
   root = createRoot(container);
   requested.length = 0;
   hoisted.picks.length = 0;
+  hoisted.box.open = true;
   phone = undefined;
   reads.length = 0;
   named = [];

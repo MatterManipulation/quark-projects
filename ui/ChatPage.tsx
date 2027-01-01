@@ -71,7 +71,7 @@ export function ChatPage({
           </header>
         </>
       )}
-      <div className="projects-conversation">
+      <div className="projects-conversation" data-chat={chat.id}>
         <AgentConversation
           agent={agentOf(
             chat.key,

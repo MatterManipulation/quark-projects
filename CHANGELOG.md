@@ -5,6 +5,7 @@
 - On a phone the list has every project with its chats: tap one to open it, or the **+** beside a project to start one. **Find** and **New project** are in the bar at the foot. A row says under its name what it waits for or why it failed.
 - On a phone a chat has one title, its own. Its **…**, or holding its row, pins, renames or archives it, and **…** deletes it; a project's works the same way.
 - On a phone the panel's button opens the project's own page: its chats, then its files, links and gluons, with **Instructions** (to read, links and all, or **Edit**) and **Copy folder path** in its **…** and **New chat** in the bar.
+- On an iPhone **New chat** brings the keyboard, and what you type before the chat is there goes on in its message box.
 - On a phone a chat that finishes while you are at the list, or on its project's own page, is marked there until you open it. Deleting the chat or project you are in goes back to the list.
 - On a phone a project you make opens at once, Back keeps a **New project** form you have begun, and a computer without projects is listed so you can make its first. Turning a tablet keeps the instructions you are writing.
 

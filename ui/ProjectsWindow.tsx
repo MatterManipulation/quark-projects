@@ -22,6 +22,7 @@ import { EditAsk } from "./asks.js";
 import { ChatPage } from "./ChatPage.js";
 import { NewProjectDialog } from "./dialogs.js";
 import { Looks, useLooked } from "./looked.js";
+import { NewChatField } from "./NewChatField.js";
 import { ProjectPage } from "./ProjectPage.js";
 import { ProjectPanel } from "./ProjectPanel.js";
 import { ProjectsSidebar } from "./ProjectsSidebar.js";
@@ -77,7 +78,15 @@ const PageContext = createContext<{
 } | null>(null);
 
 /** The list, the page and the project's panel, which stay while the page changes. */
-export function ProjectsLayout({ client, place: { params }, children }: LayoutProps<typeof views>) {
+export function ProjectsLayout(props: LayoutProps<typeof views>) {
+  return (
+    <NewChatField>
+      <Pages {...props} />
+    </NewChatField>
+  );
+}
+
+function Pages({ client, place: { params }, children }: LayoutProps<typeof views>) {
   const navigate = useNavigate<typeof views>();
   const store = useLive(projectsService.state);
   const live = useLive(projectsService.live);

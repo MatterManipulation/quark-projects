@@ -2,16 +2,18 @@
 // In the hand a window is its list, the page over it and the project's own page over that.
 import type { QuarkClient } from "@matter/sdk/window";
 import { act } from "react";
-import { expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import {
   all,
   atRest,
   back,
+  boxesOpen,
   button,
   chatOf,
   click,
   draw,
   handed,
+  hold,
   inTheHand,
   live,
   NOW,
@@ -20,6 +22,7 @@ import {
   one,
   pageShown,
   picks,
+  refusingOnce,
   region,
   requested,
   rows,
@@ -294,4 +297,93 @@ test("where the page has no clipboard, Copy folder path says it couldn't", async
   expect(navigator.clipboard).toBeUndefined();
   await click(button("Copy folder path", more(1)));
   expect(home("Apartment").textContent).toContain("Matter couldn't copy the path.");
+});
+
+afterEach(() => vi.restoreAllMocks());
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)";
+const ANDROID = "Mozilla/5.0 (Linux; Android 16; SM-S911B; wv)";
+const held = () => document.activeElement as HTMLTextAreaElement;
+const isField = (each: Element | null) => each instanceof HTMLTextAreaElement;
+/** The window of a phone that says it is `agent`, and every element that takes
+ * the focus from now on: an iPhone's keyboard comes for a field that takes it
+ * in the press itself, and stays while it goes from field to field. */
+const onPhone = async (agent: string, shown: { project: string } | { chat: string }) => {
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue(agent);
+  await draw(shown, { store: seeds });
+  const took: Element[] = [];
+  document.addEventListener("focusin", ({ target }) => took.push(target as Element));
+  return took;
+};
+const inList = () => button("New chat in Apartment", sidebar());
+const inBar = () => button("New chat", region("Bar Project"));
+/** What has the focus before anything is answered: in the press itself. */
+const pressed = async (on: HTMLElement) => {
+  let at: Element | null = null;
+  await act(async () => {
+    on.click();
+    at = document.activeElement;
+  });
+  return at;
+};
+
+test.each([
+  ["the list", inList, { project: "p1" }],
+  ["its project's page", inBar, { project: "p1" }],
+  // One nothing was said in yet is the new chat again.
+  ["its project's page over that same chat", inBar, { chat: "h1" }],
+])(
+  "New chat in %s on an iPhone has a field take the focus in the press itself, and the chat's box goes on from it with what was typed",
+  async (_, newChat, shown) => {
+    inTheHand();
+    const took = await onPhone(IPHONE, shown);
+    await boxesOpen(false);
+    const answer = hold("startChat");
+    expect(isField(await pressed(newChat()))).toBe(true);
+    await type(held(), "Tiles");
+    await answer();
+    // Its chat is there, and its box takes nothing yet.
+    expect(handed("chath1")).toBeTruthy();
+    await type(held(), "Tiles\nfor");
+    await boxesOpen(true);
+    expect(held()).toBe(one("textbox", "Message chath1"));
+    expect(held().value).toBe("Tiles\nfor");
+    // Matter's box took the words as its own: the next key adds to them.
+    await type(held(), "Tiles\nfor the hall");
+    expect(held().value).toBe("Tiles\nfor the hall");
+    expect(took.every(isField)).toBe(true);
+  },
+);
+
+test("a chat that couldn't be started on an iPhone gives the focus back, and keeps nothing typed for the next", async () => {
+  inTheHand();
+  await onPhone(IPHONE, { project: "p1" });
+  refusingOnce.add("startChat");
+  const answer = hold("startChat");
+  await pressed(inList());
+  await type(held(), "lost");
+  await answer();
+  expect(isField(held())).toBe(false);
+  await click(inList());
+  expect(held()).toBe(one("textbox", "Message chath1"));
+  expect(held().value).toBe("");
+});
+
+test("a chat opened from the list on an iPhone brings no keyboard", async () => {
+  inTheHand();
+  vi.setSystemTime(NOW);
+  const took = await onPhone(IPHONE, { project: "p1" });
+  await click(button("Seed list 3m", sidebar()));
+  expect(handed("chath2")).toBeTruthy();
+  expect(took.filter(isField)).toEqual([]);
+});
+
+test.each([
+  ["an Android phone", ANDROID, inTheHand],
+  ["the desk", IPHONE, () => {}],
+])("New chat on %s leaves the focus alone", async (_, agent, place) => {
+  place();
+  const took = await onPhone(agent, { project: "p1" });
+  await click(inList());
+  expect(handed("chath1")).toBeTruthy();
+  expect(took.filter(isField)).toEqual([]);
 });

@@ -222,3 +222,17 @@
 [data-hand] :scope .projects-notice {
   font-size: var(--matter-size-small);
 }
+
+/* What has the focus from a press on New chat until the chat's box does: out of
+   sight, and as large as an iPhone needs not to zoom to it. */
+.projects-new-chat-field {
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 16px;
+  pointer-events: none;
+}
