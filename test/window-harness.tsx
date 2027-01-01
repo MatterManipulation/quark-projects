@@ -381,7 +381,7 @@ const refusal: TestProblem = (() => {
 /** Its words, as the window shows them. */
 export const REFUSED = refusal.message;
 /** Each method's answer, in its declared output's JSON form; the rest answer nothing. */
-const answers: Record<string, (input: never) => unknown> = {
+export const answers: Record<string, (input: never) => unknown> = {
   createProject: ({ name, folder, instructions }: Record<string, string>) => ({
     id: "p3",
     name,

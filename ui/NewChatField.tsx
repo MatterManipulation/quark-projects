@@ -7,9 +7,10 @@ import { createContext, type ReactNode, useContext, useRef, useState } from "rea
 const onIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
 
 const NewChatFieldContext = createContext({
-  /** In the press itself: it takes the focus. */
+  /** In the press itself: it takes the focus, empty, and no longer waits for an earlier chat. */
   hold: () => {},
-  /** The chat came: its box takes the focus, and what was typed, once it takes words. */
+  /** The chat came: its box takes what was typed once it takes words, and the
+   * focus where the field still has it. Leaving its page before lets that go. */
   goOn: (_chat: string) => {},
   /** No chat came: the focus goes back to what had it. */
   giveBack: () => {},
@@ -23,6 +24,7 @@ export function NewChatField({ children }: { children: ReactNode }) {
   const field = useRef<HTMLTextAreaElement>(null);
   const from = useRef<Element | null>(null);
   const [acts] = useState(() => {
+    let waits: MutationObserver | undefined;
     const putAway = (own: HTMLTextAreaElement) => {
       own.value = "";
       own.hidden = true;
@@ -30,9 +32,9 @@ export function NewChatField({ children }: { children: ReactNode }) {
     return {
       hold: () => {
         const own = field.current;
-        if (!own || document.activeElement === own) return;
+        if (!own) return;
+        waits?.disconnect();
         from.current = document.activeElement;
-        // Nothing of an earlier press, whose chat never took it.
         own.value = "";
         own.hidden = false;
         own.focus({ preventScroll: true });
@@ -43,14 +45,16 @@ export function NewChatField({ children }: { children: ReactNode }) {
         if (!own || !around) return;
         // Its page comes in sight, and Matter's box is off until the conversation is read:
         // nothing else says when. A chat still empty is the new one again, drawn already.
+        let came = false;
         const take = () => {
-          if (document.activeElement !== own) return waits.disconnect();
-          const box = around.querySelector<HTMLTextAreaElement>(
-            `[data-chat="${chat}"] textarea:enabled`,
-          );
-          if (!box || box.closest("[inert]")) return;
-          waits.disconnect();
-          box.focus({ preventScroll: true });
+          const page = around.querySelector(`[data-chat="${chat}"]`);
+          const inSight = page != null && !page.closest("[inert]");
+          if (came && !inSight) own.blur();
+          came ||= inSight;
+          const box = page?.querySelector<HTMLTextAreaElement>("textarea:enabled");
+          if (!came || !box) return;
+          waits?.disconnect();
+          if (document.activeElement === own) box.focus({ preventScroll: true });
           if (own.value) {
             box.setRangeText(own.value, box.value.length, box.value.length, "end");
             // Heard as typed: the draft is Matter's.
@@ -58,7 +62,7 @@ export function NewChatField({ children }: { children: ReactNode }) {
           }
           putAway(own);
         };
-        const waits = new MutationObserver(take);
+        waits = new MutationObserver(take);
         waits.observe(around, {
           subtree: true,
           childList: true,

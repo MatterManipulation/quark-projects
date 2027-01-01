@@ -5,6 +5,7 @@ import { act } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import {
   all,
+  answers,
   atRest,
   back,
   boxesOpen,
@@ -365,6 +366,37 @@ test("a chat that couldn't be started on an iPhone gives the focus back, and kee
   expect(isField(held())).toBe(false);
   await click(inList());
   expect(held()).toBe(one("textbox", "Message chath1"));
+  expect(held().value).toBe("");
+});
+
+test("what was typed before a new chat's box was there goes in it without the focus, once the person put the keyboard away", async () => {
+  inTheHand();
+  await onPhone(IPHONE, { project: "p1" });
+  await boxesOpen(false);
+  await click(inList());
+  await type(held(), "Tiles");
+  await act(async () => held().blur());
+  await boxesOpen(true);
+  const box = one<HTMLTextAreaElement>("textbox", "Message chath1");
+  expect(box.value).toBe("Tiles");
+  expect(held()).not.toBe(box);
+});
+
+test("Back from a new chat before its box is there lets the keyboard go, and the next New chat takes none of its words", async () => {
+  inTheHand();
+  await onPhone(IPHONE, { project: "p1" });
+  await boxesOpen(false);
+  await click(inList());
+  await type(held(), "Tiles");
+  await back();
+  expect(pageShown()).toBe("list");
+  expect(isField(held())).toBe(false);
+  vi.spyOn(answers, "startChat").mockReturnValue(seeds.conversations.at(-1));
+  await click(button("New chat in Garden", sidebar()));
+  expect(isField(held())).toBe(true);
+  expect(held().value).toBe("");
+  await boxesOpen(true);
+  expect(held()).toBe(one("textbox", "Message chath2"));
   expect(held().value).toBe("");
 });
 
