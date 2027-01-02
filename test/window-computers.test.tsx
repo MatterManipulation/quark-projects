@@ -4,7 +4,7 @@
 // a row of another computer's opens and acts there; with one computer
 // nothing is named.
 
-import { testClient, testPeers, testWindowPort } from "@matter/testing";
+import { testClient, testFrame, testPeers, testWindowPort } from "@matter/testing";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, test, vi } from "vitest";
@@ -12,15 +12,26 @@ import type { Store } from "../src/model.js";
 import { projectsService } from "../src/service.js";
 import { PROJECT_DRAG } from "../ui/dragging.js";
 import { ProjectsSidebar } from "../ui/ProjectsSidebar.js";
-import { ProjectsPlace } from "../ui/ProjectsWindow.js";
+import { ProjectsLayout, ProjectsPlace, type Shown } from "../ui/ProjectsWindow.js";
 import { views } from "../ui/views.js";
 import { engines, live, store } from "./window-harness.js";
 
+const page = vi.hoisted(() => ({ hand: false }));
 // Matter draws an agent's conversation; Projects' part is what it hands Matter.
 vi.mock("@matter/ui", async (importActual) => ({
   ...(await importActual<typeof import("@matter/ui")>()),
   AgentConversation: () => null,
+  useInHand: () => page.hand,
 }));
+/** The page in its layout, as `defineUi` draws them. */
+const Placed = ({ params }: { params: Shown }) => {
+  const client = testClient();
+  return (
+    <ProjectsLayout client={client} place={{ view: "projects", params }}>
+      <ProjectsPlace client={client} params={params} />
+    </ProjectsLayout>
+  );
+};
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -60,6 +71,7 @@ const computer = (name: string, kept: Store) => {
 let root: Root | undefined;
 let host: HTMLElement | undefined;
 afterEach(() => {
+  page.hand = false;
   act(() => root?.unmount());
   host?.remove();
   root = undefined;
@@ -190,7 +202,7 @@ test("with one computer nothing is named", async () => {
 
 test("New project names the computer it makes the project on while several are listed", async () => {
   const place = (computers: Parameters<typeof testPeers>[0]) =>
-    draw(testPeers(computers).window(<ProjectsPlace params={{}} client={testClient()} />).element);
+    draw(testPeers(computers).window(<Placed params={{}} />).element);
   await place([computer("studio", store), computer("tower", towers)]);
   await press("New project");
   expect(document.querySelector("[role=dialog] h2")?.textContent).toBe("New project · studio");
@@ -313,7 +325,7 @@ test("a computer joining or leaving leaves the others' blocks as they were: an o
 /** The window's place over `computers`, the first the window's computer. */
 const placeOver = (computers: Parameters<typeof testPeers>[0], params = {}) => {
   const peers = testPeers(computers);
-  const win = peers.window(<ProjectsPlace params={params} client={testClient()} />);
+  const win = peers.window(<Placed params={params} />);
   return draw(win.element).then(() => win);
 };
 const dialogTitle = () => document.querySelector("[role=dialog] h2")?.textContent;
@@ -594,4 +606,50 @@ test("a computer away before its live state was read has the kit's line alone, w
   );
   await act(async () => void peers.away("tower"));
   expect(blocksOf("tower").map((part) => part.textContent)).toEqual(["Can't reach tower now."]);
+});
+
+/** The sidebar in the hand over `computers`, and what its bar leads with. */
+const inHand = async (computers: Parameters<typeof testPeers>[0]) => {
+  page.hand = true;
+  const phone = testFrame({ hand: true });
+  const win = testPeers(computers, { views }).window(
+    <ProjectsSidebar shown={{}} open={undefined} create={() => {}} />,
+    { at: { view: "projects", params: {} } },
+  );
+  await draw(phone.wrap(win.element));
+  return { win, lead: () => phone.actions().dock };
+};
+const none: Store = { ...store, projects: [], conversations: [] };
+const WHAT = "A project is a folder";
+
+test("in the hand another computer with no project is listed for its New project, and the window's own isn't: the bar has its", async () => {
+  const { win } = await inHand([computer("studio", store), computer("tower", none)]);
+  expect(named()).toEqual(["studio", "tower"]);
+  await press("New project on tower");
+  expect(win.navigationRequests).toEqual([
+    { on: "tower", how: "navigate", view: "projects", params: { new: true } },
+  ]);
+  act(() => root?.unmount());
+  root = undefined;
+  await inHand([computer("studio", none), computer("tower", towers)]);
+  expect(named()).toEqual(["tower"]);
+});
+
+test("in the hand the list says what a project is, New project its next step, only once every computer has answered that it has none", async () => {
+  const waiting = await inHand([
+    computer("studio", none),
+    { ...computer("tower", towers), reached: false },
+  ]);
+  expect(document.body.textContent).not.toContain(WHAT);
+  expect(waiting.lead()).toMatchObject({ label: "New project", quiet: true });
+  act(() => root?.unmount());
+  root = undefined;
+  const answered = await inHand([computer("studio", none), computer("tower", none)]);
+  expect(document.body.textContent).toContain(WHAT);
+  expect(answered.lead()?.quiet).toBeUndefined();
+});
+
+test("at the desk the sidebar never says what a project is", async () => {
+  await sidebarOver([{ ...computer("studio", store), reached: false }]);
+  expect(document.querySelector("nav")?.textContent).not.toContain(WHAT);
 });

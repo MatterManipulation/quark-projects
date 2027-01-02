@@ -1,5 +1,7 @@
 import type { AgentDescriptor } from "@matter/sdk";
 import { gluonLines } from "@matter/sdk";
+import { Palette } from "@matter/sdk/backend";
+import { views } from "../ui/views.js";
 import { addressOf, type Conversation, fitted, type Project, speakerQuoted } from "./model.js";
 
 type Of = Pick<Project, "id" | "name" | "folder" | "instructions" | "items" | "gluons">;
@@ -89,4 +91,8 @@ export const conversationDescriptor = (
   folder: project.folder,
   instructions: conversationInstructions(project, mainName, talker),
   place: talker.kind === "main" ? placeOf(project.name) : placeOf(project.name, talker.name),
+  opens: Palette.open(
+    views.projects,
+    talker.kind === "main" ? { project: talker.project } : { chat: talker.id },
+  ),
 });

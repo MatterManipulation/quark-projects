@@ -10,6 +10,8 @@ import {
   ProblemNotice,
   TextAreaField,
   TextField,
+  useInHand,
+  useSidebar,
 } from "@matter/ui";
 import * as Schema from "effect/Schema";
 import { useId, useState } from "react";
@@ -114,7 +116,7 @@ function SectionField({
         ))}
       </datalist>
       <small id={hint} className="projects-hint">
-        A heading in the sidebar that groups projects
+        A heading in the {useInHand() ? "list" : "sidebar"} that groups projects
       </small>
     </div>
   );
@@ -169,8 +171,19 @@ export function NewProjectDialog({
   const mainName = engines.find((each) => each.id === engine)?.name;
   const ready =
     shownName.trim() !== "" && engines.length > 0 && folder !== "" && refused === undefined;
+  const { picked } = useSidebar();
+  const hand = useInHand();
+  const changed =
+    folder !== "" ||
+    engine !== DEFAULT_AGENT ||
+    [shownName, section, instructions].some((each) => each.trim() !== "");
   return (
-    <ModalBackdrop onClose={onClose} label="Close New project" dismissible={!create.busy}>
+    <ModalBackdrop
+      onClose={onClose}
+      label="Close New project"
+      // In the hand what the person wrote holds it open: Cancel puts it away.
+      dismissible={!create.busy && !(hand && changed)}
+    >
       <ModalPanel
         as="form"
         width="medium"
@@ -194,6 +207,7 @@ export function NewProjectDialog({
             })
             .then((created) => {
               if (!created.ok) return;
+              if (hand) picked();
               onCreated(created.value.id);
               onClose();
             });
@@ -422,18 +436,35 @@ export function EditProjectDialog({
   );
 }
 
-/** A new section still moves the project in one step; the menu closes before typing. */
-export function NewSectionDialog({ close, submit }: { close(): void; submit(name: string): void }) {
-  const [name, setName] = useState("");
+/** A name asked for: a new section's, or a new one for what has it already. */
+export function NameDialog({
+  title,
+  field,
+  name: was = "",
+  confirm,
+  close,
+  submit,
+}: {
+  title: string;
+  /** What its field is called. */
+  field: string;
+  /** The name it has now. */
+  name?: string;
+  /** What its button says. */
+  confirm: string;
+  close(): void;
+  submit(name: string): void;
+}) {
+  const [name, setName] = useState(was);
   const heading = useId();
   const send = () => {
     const words = name.trim();
     if (!words) return;
     close();
-    submit(words);
+    if (words !== was) submit(words);
   };
   return (
-    <ModalBackdrop onClose={close} label="Close New section">
+    <ModalBackdrop onClose={close} label={`Close ${title}`}>
       <ModalPanel
         as="form"
         width="narrow"
@@ -444,10 +475,10 @@ export function NewSectionDialog({ close, submit }: { close(): void; submit(name
           send();
         }}
       >
-        <h2 id={heading}>New section</h2>
+        <h2 id={heading}>{title}</h2>
         <div className="projects-dialog-body">
           <TextField
-            aria-label="Section name"
+            aria-label={field}
             maxLength={NAME_CHARS}
             value={name}
             onChange={(event) => setName(event.target.value)}
@@ -463,7 +494,7 @@ export function NewSectionDialog({ close, submit }: { close(): void; submit(name
             Cancel
           </Button>
           <Button variant="primary" type="submit" disabled={!name.trim()}>
-            Create section
+            {confirm}
           </Button>
         </div>
       </ModalPanel>

@@ -15,9 +15,18 @@ import {
   TextAreaField,
   Tooltip,
   useActionMenu,
+  useInHand,
 } from "@matter/ui";
 import * as Schema from "effect/Schema";
-import { type ReactNode, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import ReactMarkdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
@@ -25,26 +34,55 @@ import { INSTRUCTIONS_CHARS, instructionsSchema, type Project } from "../src/mod
 import { projectsService } from "../src/service.js";
 import { FolderIcon, MoreIcon, PencilIcon, PlusIcon } from "./icons.js";
 import { useInTurn } from "./inTurn.js";
+import { ProjectHome } from "./ProjectHome.js";
 import { ProjectItems } from "./ProjectItems.js";
-import type { ProblemWords } from "./parts.js";
+import type { Shown } from "./ProjectsWindow.js";
+import { copyPath, type ProblemWords } from "./parts.js";
 import type { views } from "./views.js";
 
-export function ProjectPanel({ project, client }: { project: Project; client: QuarkClient }) {
+export function ProjectPanel({
+  project,
+  client,
+  shown,
+}: {
+  project: Project;
+  client: QuarkClient;
+  /** What the window shows, among the project's chats in the hand. */
+  shown: Shown;
+}) {
+  const hand = useInHand();
+  // Held over both, so what is being written stays as the page widens or narrows.
+  const [writing, setWriting] = useState(false);
+  const write = () => setWriting(true);
   return (
-    <aside className="projects-panel" aria-label="Project">
-      <Folder project={project} client={client} />
-      <Instructions project={project} client={client} />
-      <ProjectItems project={project} client={client} />
-      <Gluons project={project} />
-    </aside>
+    <>
+      {hand ? (
+        <ProjectHome project={project} client={client} shown={shown} write={write} />
+      ) : (
+        <aside className="projects-panel" aria-label="Project">
+          <Folder project={project} client={client} />
+          <Instructions project={project} client={client} write={write} />
+          <ProjectItems project={project} client={client} />
+          <Gluons project={project} />
+        </aside>
+      )}
+      {writing && <InstructionsDialog project={project} close={() => setWriting(false)} />}
+    </>
   );
 }
 
 /** The person's rules for the project: read as they wrote them, written in a
  * dialog with room. */
-function Instructions({ project, client }: { project: Project; client: QuarkClient }) {
+function Instructions({
+  project,
+  client,
+  write,
+}: {
+  project: Project;
+  client: QuarkClient;
+  write(): void;
+}) {
   const heading = useId();
-  const [writing, setWriting] = useState(false);
   const verb = project.instructions ? "Edit" : "Write";
   return (
     <section className="projects-block" aria-labelledby={heading}>
@@ -59,12 +97,11 @@ function Instructions({ project, client }: { project: Project; client: QuarkClie
         type="button"
         className="projects-add"
         aria-label={`${verb} instructions`}
-        onClick={() => setWriting(true)}
+        onClick={write}
       >
         {project.instructions ? <PencilIcon /> : <PlusIcon />}
         {verb}
       </button>
-      {writing && <InstructionsDialog project={project} close={() => setWriting(false)} />}
     </section>
   );
 }
@@ -83,7 +120,7 @@ function Folder({ project, client }: { project: Project; client: QuarkClient }) 
       (error: unknown) => setProblem(problemOf(error)),
     );
   const show = () => said(client.showInFolder(project.folder));
-  const copy = () => said(navigator.clipboard.writeText(project.folder));
+  const copy = () => said(copyPath(project.folder));
   const menu = useActionMenu();
   return (
     <section className="projects-block" aria-labelledby={heading}>
@@ -143,13 +180,11 @@ const HEADINGS_AS_LINES = {
   h6: asLine,
 };
 
-/** What the person wrote, its Markdown as formatting: its first lines, and
- * all of it once they ask or the keyboard reaches past them. Its links open in
- * the person's browser, saying why when one can't, and its headings read as
- * strong lines, not sections of the panel. */
-function Clamped({ text, client }: { text: string; client: QuarkClient }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
+/** What the person wrote, its Markdown as formatting (`words`). Its links open
+ * in the person's browser, saying why when one can't (`unopened`), and its
+ * headings read as strong lines, not sections of the panel. `reached` hears
+ * the keyboard come to a link. */
+function useWritten(text: string, client: QuarkClient, reached?: () => void) {
   const [unopened, setUnopened] = useState<ProblemWords>();
   // One component while the client lasts: a new one would remake each link at every update.
   const components = useMemo(
@@ -158,8 +193,7 @@ function Clamped({ text, client }: { text: string; client: QuarkClient }) {
         <a
           href={href}
           onFocus={(event) => {
-            // The keyboard, reaching a link its first lines may clip.
-            if (event.target.matches(":focus-visible")) setOpen(true);
+            if (event.target.matches(":focus-visible")) reached?.();
           }}
           onClick={(event) => {
             event.preventDefault();
@@ -179,7 +213,25 @@ function Clamped({ text, client }: { text: string; client: QuarkClient }) {
       ),
       ...HEADINGS_AS_LINES,
     }),
-    [client],
+    [client, reached],
+  );
+  const words = (
+    <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]} components={components}>
+      {text}
+    </ReactMarkdown>
+  );
+  return { words, unopened };
+}
+
+/** What the person wrote in the panel: its first lines, and all of it once
+ * they ask or the keyboard reaches a link those may clip. */
+function Clamped({ text, client }: { text: string; client: QuarkClient }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const { words, unopened } = useWritten(
+    text,
+    client,
+    useCallback(() => setOpen(true), []),
   );
   // Whether it runs past its first lines at the panel's width now.
   const [long, setLong] = useState(false);
@@ -200,9 +252,7 @@ function Clamped({ text, client }: { text: string; client: QuarkClient }) {
         data-open={open || undefined}
         data-long={(long && !open) || undefined}
       >
-        <ReactMarkdown remarkPlugins={[remarkGfm, remarkBreaks]} components={components}>
-          {text}
-        </ReactMarkdown>
+        {words}
       </div>
       {long && (
         <button
@@ -216,6 +266,50 @@ function Clamped({ text, client }: { text: string; client: QuarkClient }) {
       )}
       {unopened && <ProblemNotice problem={unopened} />}
     </>
+  );
+}
+
+/** The instructions in the hand: read whole, Edit writing them in the
+ * dialog's place. */
+export function InstructionsSheet({
+  project,
+  client,
+  close,
+  write,
+}: {
+  project: Project;
+  client: QuarkClient;
+  close(): void;
+  write(): void;
+}) {
+  const heading = useId();
+  const { words, unopened } = useWritten(project.instructions, client);
+  return (
+    <ModalBackdrop onClose={close} label="Close Instructions">
+      <ModalPanel width="medium" aria-labelledby={heading} className="projects-dialog">
+        <h2 id={heading}>Instructions</h2>
+        <div className="projects-dialog-body">
+          <div className="projects-written" data-open="">
+            {words}
+          </div>
+          {unopened && <ProblemNotice problem={unopened} />}
+        </div>
+        <div className="projects-dialog-actions">
+          <Button variant="ghost" onClick={close}>
+            Close
+          </Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              close();
+              write();
+            }}
+          >
+            Edit
+          </Button>
+        </div>
+      </ModalPanel>
+    </ModalBackdrop>
   );
 }
 
@@ -297,7 +391,7 @@ function InstructionsDialog({ project, close }: { project: Project; close(): voi
 /** Live items of other quarks the project holds, in the person's order, as
  * Matter draws them: what the person changes shows at once, while it saves,
  * and the list saves whole, as a form does. */
-function Gluons({ project }: { project: Project }) {
+export function Gluons({ project }: { project: Project }) {
   // Each change saves in turn: a change while the last saves isn't dropped.
   const saving = useInTurn(useCall(projectsService.setGluons));
   // What the person changed last, shown until its save, the latest, settles.

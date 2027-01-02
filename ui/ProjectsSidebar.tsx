@@ -2,7 +2,6 @@ import type { CodedFailure } from "@matter/sdk";
 import type { Everywhere, Read } from "@matter/sdk/window";
 import {
   OnEach,
-  useCall,
   useComputer,
   useEverywhere,
   useLive,
@@ -10,7 +9,16 @@ import {
   useRead,
   useUnreached,
 } from "@matter/sdk/window";
-import { Button, ListState, ProblemNotice, SearchField, Tooltip, useSidebar } from "@matter/ui";
+import {
+  Button,
+  ListState,
+  ProblemNotice,
+  SearchField,
+  Tooltip,
+  useInHand,
+  useSidebar,
+  WindowDock,
+} from "@matter/ui";
 import {
   type DragEvent,
   memo,
@@ -31,8 +39,9 @@ import { AwayContext } from "./away.js";
 import { type Dragged, type Landing, landingOf, lineBy, PROJECT_DRAG } from "./dragging.js";
 import { NewChatIcon, NewProjectIcon, PlusIcon } from "./icons.js";
 import { LookedContext, useLooked } from "./looked.js";
+import { useNewChat } from "./newChat.js";
 import { isShown, ProjectGroup } from "./ProjectGroup.js";
-import { placed, type Shown } from "./ProjectsWindow.js";
+import { type Shown, WHAT_A_PROJECT_IS } from "./ProjectsWindow.js";
 import { SectionGroup } from "./SectionGroup.js";
 import type { views } from "./views.js";
 
@@ -79,17 +88,37 @@ export const ProjectsSidebar = memo(function ProjectsSidebar({
   const carry = (on: string) => (now: Omit<Carried, "on"> | undefined) =>
     setCarried((was) => (now ? { ...now, on } : was?.on === on ? undefined : was));
   const closed = useClosedAsks(everywhere.filter((each) => each.own || !isAway(each)));
+  const hand = useInHand();
+  // In the hand a computer with nothing in it is listed only for its New
+  // project: the window's own has the bar's, one away none.
+  const listed = hand
+    ? everywhere.filter((each) => !holdsNone(each) || !(each.own || isAway(each)))
+    : everywhere;
+  // There is no project anywhere, as every computer answered.
+  const none = hand && !unreached.length && everywhere.every(holdsNone);
   return (
     <nav className="projects-sidebar" aria-label="Projects">
-      <FindRow
-        query={query}
-        setQuery={setQuery}
-        create={here ? create : undefined}
-        startChat={open === undefined ? undefined : here ? () => newChat.start(open, "head") : null}
-        starting={newChat.busy}
-      >
-        {carried && !carried.named && <NoSection carried={carried} />}
-      </FindRow>
+      {hand ? (
+        <ListBar
+          query={query}
+          setQuery={setQuery}
+          create={here ? create : undefined}
+          first={none}
+        />
+      ) : (
+        <FindRow
+          query={query}
+          setQuery={setQuery}
+          create={here ? create : undefined}
+          startChat={
+            open === undefined ? undefined : here ? () => newChat.start(open, "head") : null
+          }
+          starting={newChat.busy}
+        >
+          {carried && !carried.named && <NoSection carried={carried} />}
+        </FindRow>
+      )}
+      {none && <p className="projects-none">{WHAT_A_PROJECT_IS}</p>}
       {newChat.from === "head" && newChat.problem && (
         <ProblemNotice className="projects-sidebar-problem" problem={newChat.problem} />
       )}
@@ -101,7 +130,7 @@ export const ProjectsSidebar = memo(function ProjectsSidebar({
         />
       ))}
       <OnEach
-        of={everywhere}
+        of={listed}
         beside={(computer) => (
           <>
             {carried?.on === computer.on && <NoSection carried={carried} beside />}
@@ -236,8 +265,7 @@ function ProjectsBlock({
   // Drawn no more (its computer read anew), it asks nothing: going away is
   // heard by the sidebar before this.
   useEffect(() => () => tell(false), []);
-  const on = placed(shown, store);
-  const looked = useLooked(live.agents, (on.chat ?? on.main)?.key);
+  const looked = useLooked(live.agents);
   const needle = query.trim().toLocaleLowerCase();
   // What was said that holds the search, as the search answers.
   const words = query.trim();
@@ -364,21 +392,6 @@ function useClosedAsks(everywhere: readonly Everywhere<Store>[]) {
   return { names: gone.map(({ name }) => name), asking };
 }
 
-/** A new chat in a project, opened once made: one at a time, which every
- * project's New chat waits on. `from` is where it was asked, the head or a
- * block, where a refusal is said. */
-function useNewChat(show: (shown: Shown) => void) {
-  const { run, busy, problem } = useCall(projectsService.startChat);
-  const [from, setFrom] = useState<"head" | "block">();
-  const start = (project: string, at: "head" | "block") => {
-    setFrom(at);
-    void run({ project }).then((made) => {
-      if (made.ok) show({ chat: made.value.id });
-    });
-  };
-  return { start, busy, problem, from };
-}
-
 /** The sidebar's head, as T3 Code's: a quiet Find, then New project and a new
  * chat in the project the person is in, as small icons, both the window's
  * own computer's: off while it is away (`create` none, `startChat` null),
@@ -401,7 +414,7 @@ function FindRow({
   starting: boolean;
 }) {
   // Why its acts are off: the window's own computer, by its name, is away.
-  const away = `once ${useComputer()?.name ?? "this window's computer"} is back`;
+  const away = useAwayWords();
   return (
     <div className="projects-find">
       <SearchField
@@ -434,6 +447,50 @@ function FindRow({
     </div>
   );
 }
+
+/** The list's bar in the hand: Find, and New project, the page's next step
+ * only while there is none (`first`). */
+function ListBar({
+  query,
+  setQuery,
+  create,
+  first,
+}: {
+  query: string;
+  setQuery(query: string): void;
+  /** None while the window's own computer is away. */
+  create: (() => void) | undefined;
+  first: boolean;
+}) {
+  const away = useAwayWords();
+  return (
+    <WindowDock
+      label="Projects"
+      lead={{
+        label: "New project",
+        icon: "folderAdd",
+        disabled: create ? false : `Works ${away}`,
+        onSelect: () => create?.(),
+        ...(first ? {} : { quiet: true }),
+      }}
+    >
+      <SearchField
+        label="Find"
+        placeholder="Search projects"
+        maxLength={200}
+        value={query}
+        onValue={setQuery}
+      />
+    </WindowDock>
+  );
+}
+
+/** When what the window's own computer does works again: once it, by its name, is back. */
+const useAwayWords = () => `once ${useComputer()?.name ?? "this window's computer"} is back`;
+
+/** A computer's projects, read, are none. */
+const holdsNone = ({ read }: Everywhere<Store>) =>
+  read.state === "ready" && read.value.projects.length === 0;
 
 /** Where a dragged project goes to be in no section: over a line above the
  * rows (the sidebar's head, or at the end of its computer's name, `beside`),

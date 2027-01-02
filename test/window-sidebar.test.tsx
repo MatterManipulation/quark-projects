@@ -17,9 +17,11 @@ import {
   draw,
   finding,
   found,
+  framed,
   go,
   handed,
   hold,
+  inSight,
   live,
   markIn,
   menuitems,
@@ -431,6 +433,24 @@ test("a chat that finished while the person looked elsewhere is marked until the
   // A finish the window saw at rest when it first heard of it is no news.
   await again();
   await draw({ project: "p1" }, { store: unpaused, value: finished(NOW) });
+  expect(under("Chats of Apartment")).toEqual(["Kitchen budget"]);
+});
+
+test("at the desk a chat that finished in a window another overlaps is not marked: it may be being read", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+  framed();
+  const unpaused: Store = {
+    ...store,
+    conversations: store.conversations.map((each) => ({ ...each, paused: false })),
+  };
+  const at = (since: number) => ({
+    ...live,
+    agents: { chath1: { status: { ...atRest, since, ended: { outcome: "completed" as const } } } },
+  });
+  await draw({ chat: "h1" }, { store: unpaused, value: at(NOW - 60_000) });
+  await inSight(false);
+  await draw({ chat: "h1" }, { store: unpaused, value: at(NOW) });
   expect(under("Chats of Apartment")).toEqual(["Kitchen budget"]);
 });
 

@@ -2,14 +2,23 @@
 
 import type { QuarkClient } from "@matter/sdk/window";
 import { useCall, useRead } from "@matter/sdk/window";
-import { AgentConversation, ConfirmModal, ProblemNotice, WindowActions } from "@matter/ui";
+import {
+  AgentConversation,
+  ConfirmModal,
+  ProblemNotice,
+  useInHand,
+  useRename,
+  WindowActions,
+} from "@matter/ui";
 import { useMemo, useState } from "react";
 import { agentName, type Chat, type Conversation, chatGoes } from "../src/model.js";
 import { type LiveState, projectsService } from "../src/service.js";
-import { atWork } from "../src/states.js";
+import { archivable, atWork } from "../src/states.js";
 import { agentOf } from "./AgentMark.js";
+import { NameDialog } from "./dialogs.js";
 import { useInTurn } from "./inTurn.js";
-import { ConversationNotices, GoesLines, Title, Unopened } from "./parts.js";
+import { chatGroups, renameEntries } from "./menus.js";
+import { ConversationNotices, GoesLines, type ProblemWords, Title, Unopened } from "./parts.js";
 
 export function ChatPage({
   main,
@@ -36,19 +45,33 @@ export function ChatPage({
     () => [{ label: "Delete chat", icon: "delete", onSelect: () => setDeleting(true) }] as const,
     [],
   );
+  const renamed = (title: string) => renaming.run({ chat: chat.id, title });
   return (
     <section className="projects-page" aria-label={chat.name}>
-      <WindowActions actions={actions} />
-      <header className="projects-pane-head">
-        <Title
-          label="Rename chat"
-          name={chat.name}
-          field="Chat title"
-          rename={(title) => renaming.run({ chat: chat.id, title })}
-          problem={renaming.problem}
+      {useInHand() ? (
+        // The page's head has its name, and its acts are its row's.
+        <ChatActs
+          chat={chat}
+          live={live}
+          rename={renamed}
+          unnamed={renaming.problem}
+          remove={() => setDeleting(true)}
         />
-      </header>
-      <div className="projects-conversation">
+      ) : (
+        <>
+          <WindowActions actions={actions} />
+          <header className="projects-pane-head">
+            <Title
+              label="Rename chat"
+              name={chat.name}
+              field="Chat title"
+              rename={renamed}
+              problem={renaming.problem}
+            />
+          </header>
+        </>
+      )}
+      <div className="projects-conversation" data-chat={chat.id}>
         <AgentConversation
           agent={agentOf(
             chat.key,
@@ -81,5 +104,56 @@ export function ChatPage({
         />
       )}
     </section>
+  );
+}
+
+/** The page's "…" in the hand: what the chat's row offers by a hold, and Delete. */
+function ChatActs({
+  chat,
+  live,
+  rename,
+  unnamed,
+  remove,
+}: {
+  chat: Chat;
+  live: LiveState;
+  rename(title: string): Promise<unknown>;
+  /** Why its last new name wasn't kept. */
+  unnamed: ProblemWords | undefined;
+  remove(): void;
+}) {
+  const [asking, setAsking] = useState(false);
+  const keep = useCall(projectsService.keep);
+  const naming = useCall(projectsService.nameChat, { latest: true });
+  const renaming = useRename({
+    name: chat.name,
+    label: "Chat title",
+    rename,
+    nameByAgent: () => naming.run({ chat: chat.id }),
+  });
+  const problem = unnamed ?? renaming.problem ?? keep.problem;
+  return (
+    <>
+      <WindowActions
+        more={chatGroups({
+          renaming: renameEntries(renaming, "chat", () => setAsking(true)),
+          kept: chat.kept,
+          archive: chat.kept?.as !== "archived" && archivable(live.agents[chat.key]),
+          keep: (as) => void keep.run({ item: { kind: "chat", id: chat.id }, as }),
+          last: [{ label: "Delete chat…", icon: "delete", danger: true, onSelect: remove }],
+        })}
+      />
+      {problem && <ProblemNotice className="projects-sidebar-problem" problem={problem} />}
+      {asking && (
+        <NameDialog
+          title="Rename chat"
+          field="Chat title"
+          name={chat.name}
+          confirm="Rename"
+          close={() => setAsking(false)}
+          submit={(title) => void rename(title)}
+        />
+      )}
+    </>
   );
 }

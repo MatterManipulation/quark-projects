@@ -7,12 +7,21 @@ import {
   type TestProblem,
   testClient,
   testFailure,
+  testFrame,
   testGluons,
   testPeers,
   testWindowPort,
 } from "@matter/testing";
-import type { AgentConversationProps, WindowLocation } from "@matter/ui";
-import { act, type JSX, Suspense, useEffect, useState } from "react";
+import type { AgentConversationProps, WindowActions, WindowDock, WindowLocation } from "@matter/ui";
+import {
+  act,
+  type ComponentProps,
+  type JSX,
+  Suspense,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, vi } from "vitest";
 import { ProjectsWriteFailed } from "../public/errors.js";
@@ -28,11 +37,41 @@ import { pageStarts, type Shown } from "../ui/ProjectsWindow.js";
 /** Matter draws an agent's conversation and tests it; Projects' part is what it
  * hands Matter, kept here by agent key, with the quark's own lines drawn. */
 const hoisted = vi.hoisted(
-  (): { handed: Map<string, AgentConversationProps>; picks: number[] } => ({
+  (): {
+    handed: Map<string, AgentConversationProps>;
+    picks: number[];
+    box: { open: boolean; changed: Set<() => void> };
+  } => ({
     picks: [],
     handed: new Map(),
+    box: { open: true, changed: new Set() },
   }),
 );
+/** Matter's message box, off until its conversation is read, holding its words itself. */
+function MessageBox({ name }: { name: string }) {
+  const [words, setWords] = useState("");
+  const open = useSyncExternalStore(
+    (changed) => {
+      hoisted.box.changed.add(changed);
+      return () => hoisted.box.changed.delete(changed);
+    },
+    () => hoisted.box.open,
+  );
+  return (
+    <textarea
+      aria-label={`Message ${name}`}
+      disabled={!open}
+      value={words}
+      onChange={(event) => setWords(event.target.value)}
+    />
+  );
+}
+/** Whether the message boxes take words yet; until the test ends. */
+export const boxesOpen = (open: boolean) =>
+  act(async () => {
+    hoisted.box.open = open;
+    for (const changed of hoisted.box.changed) changed();
+  });
 /** The engines Matter offers a new project, as `engines` answers them. */
 export const engines: { offered: OfferedEngine[] } = {
   offered: [
@@ -50,27 +89,89 @@ export const engines: { offered: OfferedEngine[] } = {
     },
   ],
 };
-vi.mock("@matter/ui", async (importActual) => ({
-  ...(await importActual<typeof import("@matter/ui")>()),
-  // What the sidebar says it picked, which a drawer over the page puts itself away for.
-  useSidebar: () => ({
-    collapsed: false,
-    endPanelCollapsed: false,
-    picked: () => void hoisted.picks.push(Date.now()),
-  }),
-  AgentConversation: (props: AgentConversationProps) => {
-    // Projects keeps no messages: the one-agent form, always.
-    hoisted.handed.set(props.agent.key, props);
-    // The mark its answers are signed with, as Matter draws it.
-    return (
-      <section aria-label={`Conversation ${props.agent.key}`}>
-        {props.agent.mark}
-        {props.notices}
-      </section>
-    );
-  },
-}));
+vi.mock("@matter/ui", async (importActual) => {
+  const actual = await importActual<typeof import("@matter/ui")>();
+  return {
+    ...actual,
+    // What the sidebar says it picked, which a drawer over the page puts itself away for.
+    useSidebar: () => {
+      const sidebar = actual.useSidebar();
+      return {
+        ...sidebar,
+        picked: () => {
+          hoisted.picks.push(Date.now());
+          sidebar.picked();
+        },
+      };
+    },
+    // In the hand, a page's bar and what its "…" holds, as Matter's frame draws them.
+    WindowDock: ({ label, children, lead }: ComponentProps<typeof WindowDock>) =>
+      actual.useInHand() && (
+        <section aria-label={`Bar ${label}`}>
+          {children}
+          {lead && (
+            <button type="button" onClick={lead.onSelect}>
+              {lead.label}
+            </button>
+          )}
+        </section>
+      ),
+    WindowActions: (props: ComponentProps<typeof WindowActions>) => {
+      const { WindowActions, useInHand } = actual;
+      if (!useInHand()) return <WindowActions {...props} />;
+      return (
+        <section aria-label="More">
+          {(props.more ?? []).flat().map((each) => (
+            <button
+              key={each.label}
+              type="button"
+              onClick={each.kind === "submenu" ? undefined : each.onSelect}
+            >
+              {each.label}
+            </button>
+          ))}
+        </section>
+      );
+    },
+    AgentConversation: (props: AgentConversationProps) => {
+      // Projects keeps no messages: the one-agent form, always.
+      hoisted.handed.set(props.agent.key, props);
+      // The mark its answers are signed with, as Matter draws it.
+      return (
+        <section aria-label={`Conversation ${props.agent.key}`}>
+          {props.agent.mark}
+          {props.notices}
+          <MessageBox name={props.agent.key} />
+        </section>
+      );
+    },
+  };
+});
 export const conversation = hoisted;
+/** Matter's frame the window is drawn in, once `inTheHand` or `framed`. */
+let phone: ReturnType<typeof testFrame> | undefined;
+/** The page is in the hand from the next draw on, until the test ends. */
+export const inTheHand = () => {
+  phone = testFrame({ hand: true });
+};
+/** The window is in Matter's frame at the desk from the next draw on, until the test ends. */
+export const framed = () => {
+  phone = testFrame();
+};
+/** Whether the framed window is in sight, or behind another. */
+export const inSight = (is: boolean) => act(async () => phone?.setInSight(is));
+/** The page is wide now, as a tablet turned: no longer in the hand. */
+export const widen = () => act(async () => phone?.setCompact(false));
+/** The phone's Back. */
+export const back = () => act(async () => void phone?.back());
+/** The page that shows in the hand, the only one in reach. */
+export const pageShown = () =>
+  (["list", "item", "end"] as const).find(
+    (_, at) =>
+      !document
+        .querySelector([".matter-sidebar", ".matter-sidebar-main", ".matter-end-panel"][at] ?? "")
+        ?.hasAttribute("inert"),
+  );
 /** How many times the sidebar said it picked a place. */
 export const picks = () => hoisted.picks.length;
 export const handed = (key: string): AgentConversationProps => {
@@ -280,7 +381,7 @@ const refusal: TestProblem = (() => {
 /** Its words, as the window shows them. */
 export const REFUSED = refusal.message;
 /** Each method's answer, in its declared output's JSON form; the rest answer nothing. */
-const answers: Record<string, (input: never) => unknown> = {
+export const answers: Record<string, (input: never) => unknown> = {
   createProject: ({ name, folder, instructions }: Record<string, string>) => ({
     id: "p3",
     name,
@@ -420,6 +521,8 @@ beforeEach(() => {
   root = createRoot(container);
   requested.length = 0;
   hoisted.picks.length = 0;
+  hoisted.box.open = true;
+  phone = undefined;
   reads.length = 0;
   named = [];
   refusing.clear();
@@ -479,9 +582,8 @@ export async function draw(
     }
     const quark = { id: "projects", installation: drawn.page };
     const body = gluons.wrap(<Suspense>{shown}</Suspense>);
-    root.render(
-      (here ? drawn.run.window(body, { quark }) : drawn.away.window(body, { quark })).element,
-    );
+    const { element } = (here ? drawn.run : drawn.away).window(body, { quark });
+    root.render(phone ? phone.wrap(element) : element);
   });
 }
 /** The window closed, and the next `draw` a new one over a new run. */

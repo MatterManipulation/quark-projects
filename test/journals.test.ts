@@ -330,10 +330,12 @@ it("tells every agent of a project it is its main agent, working where its place
   expect(conversationDescriptor(project, "Reader", main, "Reader")).toMatchObject({
     name: "Reader",
     place: "Apartment",
+    opens: { kind: "place", view: "projects", params: { project: "p1" } },
   });
   expect(conversationDescriptor(project, "Reader", chat, "Claude")).toMatchObject({
     name: "Claude",
     place: "Apartment › Kitchen",
+    opens: { kind: "place", view: "projects", params: { chat: "h1" } },
   });
   expect(conversationDescriptor(project, "Reader", chat, "Claude").instructions).toContain(
     'You are "Reader", this project\'s main agent, in a chat the person started beside your main conversation',

@@ -1,4 +1,4 @@
-import type { Navigate, PlaceProps, QuarkClient } from "@matter/sdk/window";
+import type { LayoutProps, Navigate, PlaceProps } from "@matter/sdk/window";
 import {
   useComputer,
   useEverywhere,
@@ -6,13 +6,23 @@ import {
   useNavigate,
   useWindowName,
 } from "@matter/sdk/window";
-import { ListState, SidebarLayout } from "@matter/ui";
-import { useCallback, useEffect, useEffectEvent, useState } from "react";
+import { ListState, SidebarLayout, useInHand, useSidebar, useWindowInSight } from "@matter/ui";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useState,
+} from "react";
 import type { Chat, Store } from "../src/model.js";
-import { type LiveState, projectsService } from "../src/service.js";
+import { projectsService } from "../src/service.js";
 import { EditAsk } from "./asks.js";
 import { ChatPage } from "./ChatPage.js";
 import { NewProjectDialog } from "./dialogs.js";
+import { Looks, useLooked } from "./looked.js";
+import { NewChatField } from "./NewChatField.js";
 import { ProjectPage } from "./ProjectPage.js";
 import { ProjectPanel } from "./ProjectPanel.js";
 import { ProjectsSidebar } from "./ProjectsSidebar.js";
@@ -48,11 +58,35 @@ export function placed(shown: Shown, { projects, conversations }: Store) {
   return { chat, project, main };
 }
 
-export function windowName(shown: Shown, store: Store) {
-  return placed(shown, store).project?.name;
+/** What the window is called: its project, and in the hand, where its name is
+ * the page's only title, the chat it shows. */
+export function windowName(shown: Shown, store: Store, hand = false) {
+  const { chat, project } = placed(shown, store);
+  return (hand ? chat?.name : undefined) ?? project?.name;
 }
 
-export function ProjectsPlace({ client, params }: PlaceProps<typeof views, "projects">) {
+export const WHAT_A_PROJECT_IS =
+  "A project is a folder your agents work in, with a main agent you talk to.";
+
+/** What the layout tells the page in it: where the window is (`usePlace`), and its forms. */
+const PageContext = createContext<{
+  place: Shown;
+  /** What it showed was just deleted. */
+  gone: boolean;
+  edit(project: string): void;
+  create(): void;
+} | null>(null);
+
+/** The list, the page and the project's panel, which stay while the page changes. */
+export function ProjectsLayout(props: LayoutProps<typeof views>) {
+  return (
+    <NewChatField>
+      <Pages {...props} />
+    </NewChatField>
+  );
+}
+
+function Pages({ client, place: { params }, children }: LayoutProps<typeof views>) {
   const navigate = useNavigate<typeof views>();
   const store = useLive(projectsService.state);
   const live = useLive(projectsService.live);
@@ -70,55 +104,59 @@ export function ProjectsPlace({ client, params }: PlaceProps<typeof views, "proj
   }
   const creating = creatingOn !== undefined;
   const editing = editingOn?.project;
-  const setCreating = (open: boolean) => setCreatingOn(open ? { on: at } : undefined);
-  const setEditing = (project: string | undefined) =>
-    setEditingOn(project === undefined ? undefined : { on: at, project });
-  const { place, open } = usePlace(params, store, navigate, at);
-  useWindowName(windowName(place, store));
-  useAskedForm(place, navigate, () => setCreating(true));
+  const create = useCallback(() => setCreatingOn({ on: at }), [at]);
+  const { place, gone, open } = usePlace(params, store, navigate, at);
+  const hand = useInHand();
+  useWindowName(windowName(place, store, hand));
+  useAskedForm(place, navigate, create);
   const show = useCallback((shown: Shown) => navigate("projects", shown), [navigate]);
+  const page = useMemo(
+    () => ({ place, gone, create, edit: (project: string) => setEditingOn({ on: at, project }) }),
+    [place, gone, create, at],
+  );
   if (!live.ready) return <ListState tone="loading">Starting…</ListState>;
   const { project } = placed(place, store);
-  const sidebar = <ProjectsSidebar shown={place} open={open} create={() => setCreating(true)} />;
-  const page = (
-    <Page
-      place={place}
-      store={store}
-      live={live}
-      client={client}
-      edit={setEditing}
-      create={() => setCreating(true)}
-    />
-  );
-  return (
+  const sidebar = (
     <>
-      {project ? (
-        <SidebarLayout
-          width={256}
-          sidebar={sidebar}
-          endPanel={<ProjectPanel key={project.id} project={project} client={client} />}
-          endPanelLabel="Project"
-          endPanelWidth={300}
-        >
-          {page}
-        </SidebarLayout>
-      ) : (
-        <SidebarLayout width={256} sidebar={sidebar}>
-          {page}
-        </SidebarLayout>
-      )}
+      <ProjectsSidebar shown={place} open={open} create={create} />
+      {/* In the layout, so in the hand the project it makes comes over the list. */}
       {creating && (
         <NewProjectDialog
           // Made on the window's computer, named while several are listed.
           computer={everywhere.length > 1 ? computer?.name : undefined}
           sections={store.sections}
           client={client}
-          onClose={() => setCreating(false)}
+          onClose={() => setCreatingOn(undefined)}
           onCreated={(created) => show({ project: created })}
         />
       )}
-      <EditAsk store={store} editing={editing} close={() => setEditing(undefined)} />
     </>
+  );
+  return (
+    <PageContext.Provider value={page}>
+      <Looks>
+        {project ? (
+          <SidebarLayout
+            width={256}
+            sidebar={sidebar}
+            endPanel={
+              <ProjectPanel key={project.id} project={project} client={client} shown={place} />
+            }
+            // In the hand it is the project's own page, under its name.
+            endPanelLabel={hand ? project.name : "Project"}
+            endPanelIcon="folder"
+            endPanelWidth={300}
+          >
+            {children}
+          </SidebarLayout>
+        ) : (
+          <SidebarLayout width={256} sidebar={sidebar}>
+            {children}
+          </SidebarLayout>
+        )}
+      </Looks>
+      <EditAsk store={store} editing={editing} close={() => setEditingOn(undefined)} />
+    </PageContext.Provider>
   );
 }
 
@@ -157,7 +195,8 @@ function usePlace(
   const been = beenOn?.on === at ? beenOn?.project : undefined;
   const showed = showedOn?.on === at ? showedOn : undefined;
   const remembered = at === undefined ? undefined : lastShown.get(at);
-  const asked = goneFrom(params, store, showed) ?? params;
+  const left = goneFrom(params, store, showed);
+  const asked = left ?? params;
   const opening =
     !asked.project && !asked.chat
       ? (store.projects.find((each) => each.id === remembered) ?? store.projects.at(-1))
@@ -177,7 +216,7 @@ function usePlace(
     setBeen({ on: at, project: shownProject });
     setShowed({ on: at, project: shownProject, chat: shownChat });
   }, [shownProject, shownChat, at]);
-  return { place, open: shownProject ?? been };
+  return { place, gone: left !== undefined, open: shownProject ?? been };
 }
 
 /** Opened to make a project, as Matter's palette does: the form, once, where the window is. */
@@ -193,22 +232,26 @@ function useAskedForm(place: Shown, navigate: Navigate<typeof views>, create: ()
   }, [asked]);
 }
 
-function Page({
-  place,
-  store,
-  live,
-  client,
-  edit,
-  create,
-}: {
-  place: Shown;
-  store: Store;
-  live: LiveState;
-  client: QuarkClient;
-  edit(project: string): void;
-  create(): void;
-}) {
-  const { chat, project, main } = placed(place, store);
+/** The page the window shows, where its layout says it is. */
+export function ProjectsPlace({ client }: PlaceProps<typeof views, "projects">) {
+  const store = useLive(projectsService.state);
+  const live = useLive(projectsService.live);
+  const page = useContext(PageContext);
+  const { chat, project, main } = placed(page?.place ?? {}, store);
+  // In the hand what it shows may be behind the list, or the project's own page,
+  // and what takes a deleted one's place the person hasn't gone to yet.
+  const inSight = useWindowInSight();
+  const covered = useInHand() && (!inSight || page?.gone === true);
+  useLooked(live.agents, covered ? undefined : (chat ?? main)?.key);
+  // In the hand what is deleted under the person takes them to the list.
+  const { showList } = useSidebar();
+  const toList = useEffectEvent(showList);
+  const gone = page?.gone === true;
+  useEffect(() => {
+    if (gone) toList();
+  }, [gone]);
+  if (!page) return null;
+  const { place, edit, create } = page;
   if (place.chat && (!chat || !project)) return <Centred>This chat was deleted.</Centred>;
   if (place.project && !project) return <Centred>This project was deleted.</Centred>;
   if (chat && project && main)
@@ -226,7 +269,7 @@ function Page({
     );
   return (
     <div className="projects-welcome">
-      <p>A project is a folder your agents work in, with a main agent you talk to.</p>
+      <p>{WHAT_A_PROJECT_IS}</p>
       <button type="button" className="projects-primary" onClick={create}>
         New project
       </button>

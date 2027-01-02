@@ -5,10 +5,17 @@ import { Button, ProblemNotice, RenameField, Tooltip, type useRename } from "@ma
 import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react";
 import { AUTOMATIC_TURNS, type Conversation, type GoesRow } from "../src/model.js";
 import { type AgentLive, type LiveState, projectsService } from "../src/service.js";
-import { PencilIcon } from "./icons.js";
+import { PencilIcon, PinIcon } from "./icons.js";
 
 /** A failure as the window says it: its words, and what to do. */
 export type ProblemWords = NonNullable<ComponentProps<typeof ProblemNotice>["problem"]>;
+
+/** Copies a folder's path. A page without a secure context, as a phone's may
+ * be, has no clipboard: it says so as Matter's own copy of a path does. */
+export const copyPath = async (path: string) => {
+  if (!navigator.clipboard) throw new Error("Matter couldn't copy the path.");
+  await navigator.clipboard.writeText(path);
+};
 
 /** What deleting does, in the window's dialog: each row a line, as its label and value read on. */
 export const GoesLines = ({ rows }: { rows: readonly GoesRow[] }) =>
@@ -166,6 +173,13 @@ export const Named = ({ renaming, children }: { renaming: Renaming; children: Re
     aria-busy={renaming.naming || undefined}
   >
     {children}
+  </span>
+);
+
+/** Said of a pinned row, quietly, beside its title. */
+export const Pinned = () => (
+  <span className="projects-row-pin" role="img" aria-label="Pinned">
+    <PinIcon />
   </span>
 );
 

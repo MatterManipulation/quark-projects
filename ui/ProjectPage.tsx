@@ -3,13 +3,16 @@
 // press further from the title.
 
 import type { QuarkClient } from "@matter/sdk/window";
-import { useRead } from "@matter/sdk/window";
-import { AgentConversation, WindowActions } from "@matter/ui";
-import { useMemo } from "react";
+import { useLive, useRead } from "@matter/sdk/window";
+import { AgentConversation, useInHand, WindowActions } from "@matter/ui";
+import { useMemo, useState } from "react";
 import type { Conversation, Project } from "../src/model.js";
+import { projectGroups } from "../src/rail.js";
 import { type LiveState, projectsService } from "../src/service.js";
 import { agentOf } from "./AgentMark.js";
+import { DeleteAsk } from "./asks.js";
 import { folderBase } from "./dialogs.js";
+import { useProjectMenu } from "./menus.js";
 import { ConversationNotices, Unopened } from "./parts.js";
 
 export function ProjectPage({
@@ -27,15 +30,58 @@ export function ProjectPage({
   /** Opens the form that edits a project. */
   edit(project: string): void;
 }) {
+  const hand = useInHand();
   const actions = useMemo(
     () => [{ label: "Edit project", icon: "pencil", onSelect: () => edit(project.id) }] as const,
     [edit, project.id],
   );
   return (
     <section className="projects-page" aria-label={project.name}>
-      <WindowActions actions={actions} />
+      {hand ? (
+        <ProjectActs project={project} main={main} live={live} edit={edit} />
+      ) : (
+        <WindowActions actions={actions} />
+      )}
       <ProjectConversation project={project} main={main} live={live} client={client} />
     </section>
+  );
+}
+
+/** The page's "…" in the hand: what the project's row offers by a hold. */
+function ProjectActs({
+  project,
+  main,
+  live,
+  edit,
+}: {
+  project: Project;
+  main: Conversation;
+  live: LiveState;
+  edit(project: string): void;
+}) {
+  const store = useLive(projectsService.state);
+  const [deleting, setDeleting] = useState(false);
+  const group = projectGroups(store).find((each) => each.section === project.section);
+  const menu = useProjectMenu({
+    project,
+    main,
+    sections: store.sections,
+    siblings: group?.projects.map((each) => each.id) ?? [],
+    edit,
+    remove: () => setDeleting(true),
+    byDialog: true,
+  });
+  return (
+    <>
+      <WindowActions more={menu.groups} />
+      {menu.below}
+      <DeleteAsk
+        store={store}
+        live={live}
+        deleting={deleting ? project.id : undefined}
+        close={() => setDeleting(false)}
+      />
+    </>
   );
 }
 
