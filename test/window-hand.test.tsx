@@ -15,6 +15,7 @@ import {
   draw,
   handed,
   hold,
+  inSight,
   inTheHand,
   live,
   NOW,
@@ -399,6 +400,25 @@ test("Back from a new chat before its box is there lets the keyboard go, and the
   expect(held()).toBe(one("textbox", "Message chath2"));
   expect(held().value).toBe("");
 });
+
+test.each([
+  ["Back", () => back()],
+  ["Matter's home", () => inSight(false)],
+])(
+  "%s from a new chat whose box takes no words lets the keyboard go and ends the wait",
+  async (_, leave) => {
+    inTheHand();
+    await onPhone(IPHONE, { project: "p1" });
+    await boxesOpen(false);
+    await click(inList());
+    await type(held(), "Tiles");
+    await leave();
+    expect(isField(held())).toBe(false);
+    await boxesOpen(true);
+    expect(one<HTMLTextAreaElement>("textbox", "Message chath1").value).toBe("");
+    expect(isField(held())).toBe(false);
+  },
+);
 
 test("a chat opened from the list on an iPhone brings no keyboard", async () => {
   inTheHand();

@@ -1,8 +1,8 @@
 // The field a press on New chat gives the focus on an iPhone, until the chat's
 // own box is there to take it: its keyboard comes only for a focus given in the
 // press itself, and stays as it goes on from one field to another.
-import { useInHand } from "@matter/ui";
-import { createContext, type ReactNode, useContext, useRef, useState } from "react";
+import { useInHand, useWindowInSight } from "@matter/ui";
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 
 const onIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
 
@@ -10,7 +10,7 @@ const NewChatFieldContext = createContext({
   /** In the press itself: it takes the focus, empty, and no longer waits for an earlier chat. */
   hold: () => {},
   /** The chat came: its box takes what was typed once it takes words, and the
-   * focus where the field still has it. Leaving its page before lets that go. */
+   * focus where the field still has it. Leaving its page before ends that. */
   goOn: (_chat: string) => {},
   /** No chat came: the focus goes back to what had it. */
   giveBack: () => {},
@@ -25,11 +25,17 @@ export function NewChatField({ children }: { children: ReactNode }) {
   const from = useRef<Element | null>(null);
   const [acts] = useState(() => {
     let waits: MutationObserver | undefined;
-    const putAway = (own: HTMLTextAreaElement) => {
+    /** The wait ends: the focus goes where the field still has it, and what was typed. */
+    const putAway = () => {
+      waits?.disconnect();
+      const own = field.current;
+      if (!own) return;
+      own.blur();
       own.value = "";
       own.hidden = true;
     };
     return {
+      putAway,
       hold: () => {
         const own = field.current;
         if (!own) return;
@@ -49,18 +55,17 @@ export function NewChatField({ children }: { children: ReactNode }) {
         const take = () => {
           const page = around.querySelector(`[data-chat="${chat}"]`);
           const inSight = page != null && !page.closest("[inert]");
-          if (came && !inSight) own.blur();
-          came ||= inSight;
+          if (came && !inSight) return putAway();
+          came = inSight;
           const box = page?.querySelector<HTMLTextAreaElement>("textarea:enabled");
           if (!came || !box) return;
-          waits?.disconnect();
           if (document.activeElement === own) box.focus({ preventScroll: true });
           if (own.value) {
             box.setRangeText(own.value, box.value.length, box.value.length, "end");
             // Heard as typed: the draft is Matter's.
             box.dispatchEvent(new Event("input", { bubbles: true }));
           }
-          putAway(own);
+          putAway();
         };
         waits = new MutationObserver(take);
         waits.observe(around, {
@@ -71,18 +76,20 @@ export function NewChatField({ children }: { children: ReactNode }) {
         take();
       },
       giveBack: () => {
-        const own = field.current;
-        if (!own) return;
-        if (document.activeElement === own) {
+        if (document.activeElement === field.current && from.current instanceof HTMLElement) {
           // Not in TypeScript's own `FocusOptions` yet: a finger's press shows no ring.
           const quiet = { preventScroll: true, focusVisible: false };
-          if (from.current instanceof HTMLElement) from.current.focus(quiet);
-          own.blur();
+          from.current.focus(quiet);
         }
-        putAway(own);
+        putAway();
       },
     };
   });
+  // Home, or another window, is in front.
+  const inSight = useWindowInSight();
+  useEffect(() => {
+    if (!inSight) acts.putAway();
+  }, [inSight, acts]);
   return (
     <NewChatFieldContext.Provider value={acts}>
       {children}
