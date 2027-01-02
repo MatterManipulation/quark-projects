@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.16.0
 
 - On a phone the list has every project with its chats: tap one to open it, or the **+** beside a project to start one. **Find** and **New project** are in the bar at the foot. A row says under its name what it waits for or why it failed.
 - On a phone a chat has one title, its own. Its **…**, or holding its row, pins, renames or archives it, and **…** deletes it; a project's works the same way.

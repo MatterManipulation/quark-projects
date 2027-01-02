@@ -1,7 +1,7 @@
 {
   "id": "projects",
   "title": "Projects",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "kit": "2026.12.30.03",
   "description": "Keep work in a project with its folder, instructions, main agent and chats.",
   "guides": [
